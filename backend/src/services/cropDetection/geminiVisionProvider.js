@@ -1,232 +1,152 @@
-import axios from 'axios';
 import fs from 'fs';
-import { config } from '../../config/env.js';
+import { generateWithGeminiFallback, parseJsonFromModelText } from '../ai/geminiClient.js';
 
-let cachedModels = null;
+const VALID_HEALTH_STATUSES = [
+  'Healthy',
+  'Suspected Disease',
+  'Pest Damage',
+  'Nutrient Deficiency',
+  'Inconclusive',
+];
 
-export const fetchSupportedModels = async (apiKey) => {
-  if (cachedModels && cachedModels.length > 0) {
-    return cachedModels;
-  }
-  for (const version of ['v1beta', 'v1']) {
-    try {
-      const url = `https://generativelanguage.googleapis.com/${version}/models`;
-      const res = await axios.get(url, {
-        headers: { 'X-goog-api-key': apiKey },
-        timeout: 10000,
-      });
-      const models = (res.data?.models || [])
-        .filter((m) => {
-          const name = (m.name || '').toLowerCase();
-          const isGenContent = m.supportedGenerationMethods?.includes('generateContent');
-          const isNotSpecialized = !name.includes('tts') && !name.includes('audio') && !name.includes('embed') && !name.includes('imagen');
-          
-          let supportsImage = true;
-          if (Array.isArray(m.supportedInputModalities)) {
-            supportsImage = m.supportedInputModalities.some((mod) => mod.toUpperCase().includes('IMAGE'));
-          }
-          return isGenContent && isNotSpecialized && supportsImage;
-        })
-        .map((m) => ({
-          version,
-          name: m.name.replace(/^models\//, ''),
-        }));
-      if (models.length > 0) {
-        cachedModels = models;
-        console.log(`[GeminiVision] Discovered ${models.length} active vision models via ${version}:`, models.map((s) => s.name));
-        return cachedModels;
-      }
-    } catch (err) {
-      console.warn(`[GeminiVision] ListModels (${version}) error:`, err.response?.data?.error?.message || err.message);
-    }
-  }
-  return [];
+const VALID_SEVERITIES = ['None', 'Low', 'Moderate', 'High', 'Severe', 'Inconclusive'];
+
+const toStringArray = (val, fallback = []) => {
+  if (!Array.isArray(val)) return fallback;
+  return val
+    .map((item) => (typeof item === 'string' ? item.trim() : String(item || '').trim()))
+    .filter(Boolean)
+    .slice(0, 6);
+};
+
+const clampScore = (val, fallback = 70) => {
+  const num = Number(val);
+  if (Number.isNaN(num)) return fallback;
+  return Math.max(0, Math.min(100, Math.round(num)));
+};
+
+const normalizeDiagnosis = (raw, modelName) => {
+  const cropName = raw?.crop?.name?.trim() || 'Unidentified Plant';
+  const diseaseName = raw?.disease?.name?.trim() || 'Inconclusive Observation';
+  const healthStatus = VALID_HEALTH_STATUSES.includes(raw?.healthStatus)
+    ? raw.healthStatus
+    : 'Inconclusive';
+  const severityEstimate = VALID_SEVERITIES.includes(raw?.severityEstimate)
+    ? raw.severityEstimate
+    : healthStatus === 'Healthy'
+    ? 'None'
+    : 'Inconclusive';
+
+  return {
+    crop: {
+      name: cropName,
+      scientificName: raw?.crop?.scientificName?.trim() || '',
+      confidence: clampScore(raw?.crop?.confidence, clampScore(raw?.confidenceScore, 70)),
+    },
+    disease: {
+      name: diseaseName,
+      scientificName: raw?.disease?.scientificName?.trim() || '',
+      confidence: clampScore(raw?.disease?.confidence, clampScore(raw?.confidenceScore, 65)),
+    },
+    healthStatus,
+    confidenceScore: clampScore(raw?.confidenceScore, 70),
+    severityEstimate,
+    visibleSymptoms: toStringArray(raw?.visibleSymptoms),
+    likelyCauses: toStringArray(raw?.likelyCauses),
+    recommendations: {
+      cultural: toStringArray(raw?.recommendations?.cultural),
+      organic: toStringArray(raw?.recommendations?.organic),
+      preventive: toStringArray(raw?.recommendations?.preventive),
+      cautiousChemicalNotes: toStringArray(raw?.recommendations?.cautiousChemicalNotes),
+    },
+    expertConsultationNote:
+      typeof raw?.expertConsultationNote === 'string' && raw.expertConsultationNote.trim()
+        ? raw.expertConsultationNote.trim()
+        : 'Consult your local Krishi Vigyan Kendra (KVK) or agricultural extension officer if symptoms spread rapidly.',
+    disclaimer:
+      typeof raw?.disclaimer === 'string' && raw.disclaimer.trim()
+        ? raw.disclaimer.trim()
+        : 'AI-generated results provide preliminary guidance, not a certified laboratory diagnosis. Consult a qualified agricultural expert when symptoms are unclear or the crop is seriously affected.',
+    providerMetadata: {
+      provider: 'Google Gemini Vision AI',
+      model: modelName,
+      isDemoMode: false,
+      fallbackReason: '',
+    },
+  };
 };
 
 export const analyzeCropWithGemini = async (imagePath, mimeType = 'image/jpeg', targetLanguage = 'en') => {
-  if (!config.aiProviderApiKey) {
-    throw new Error('AI Provider API Key (Gemini) is not configured.');
-  }
+  const imageBytes = fs.readFileSync(imagePath);
+  const base64Image = imageBytes.toString('base64');
 
-  try {
-    const imageBytes = fs.readFileSync(imagePath);
-    const base64Image = imageBytes.toString('base64');
+  const langLabel =
+    targetLanguage === 'te'
+      ? 'Telugu (తెలుగు)'
+      : targetLanguage === 'hi'
+      ? 'Hindi (हिन्दी)'
+      : 'English';
 
-    const prompt = `You are a certified senior agricultural pathologist and crop diagnostic specialist.
-Analyze this crop image (leaf, fruit, boll, flower, stem, or canopy) carefully and provide a rigorous, objective diagnostic assessment in valid JSON format.
-Accurately identify the crop species (e.g. Cotton, Tomato, Rice, Chilli, Maize, Wheat, etc.).
-If the image shows a healthy crop or normal harvest-ready stage (such as mature opened cotton bolls), classify healthStatus as "Healthy" with disease name as "None / Healthy Crop".
-If signs of foliar blight, leaf curl virus, boll rot, bacterial spot, pest infestation, or deficiency are visible, identify the specific pathogen or condition.
-If the image does not depict an agricultural plant or is completely unreadable, set healthStatus to "Inconclusive".
-Target language for text explanations: ${targetLanguage === 'te' ? 'Telugu (తెలుగు)' : targetLanguage === 'hi' ? 'Hindi (हिन्दी)' : 'English'}.
+  const prompt = `You are a senior agricultural botanist and plant pathologist.
+Carefully inspect this image in two steps:
+1. IDENTIFY THE EXACT PLANT/CROP FIRST by looking at leaf shape, venation (parallel monocot veins like maize/rice/sugarcane/wheat vs netted dicot veins like tomato/cotton/chilli/mango/rose), margins, stem, fruit, flower, boll, or canopy structure. Do NOT guess Tomato unless it clearly shows tomato foliage/fruit.
+2. DIAGNOSE THE ACTUAL CONDITION visible in the image:
+   - "Pest Damage": chewed holes, ragged leaf edges, window-pane feeding, frass, caterpillars, aphids, whiteflies, thrips, mites, leaf mines, or stem borers (e.g., Fall Armyworm on Maize).
+   - "Suspected Disease": distinct fungal/bacterial/viral signs (concentric spots, powdery/downy mold, rust pustules, water-soaked blight, leaf curl/mosaic/vein thickening, rot).
+   - "Nutrient Deficiency": interveinal/uniform yellowing, purpling, scorched margins without pathogen lesions.
+   - "Healthy": normal vibrant tissue or normal mature harvest stage (e.g., opened cotton bolls).
+   - "Inconclusive": blurry, too dark, too distant, or NOT a plant/crop. Never fabricate a disease if unsure; lower confidenceScore honestly.
 
-Respond ONLY with a valid JSON object matching this exact schema:
+Be concise and accurate (2-3 crisp bullet points per list).
+Write all explanations in ${langLabel}. Keep healthStatus and severityEstimate strictly in the allowed English enum values below. Keep scientific names and dosage units (ml/L, g/L) recognizable.
+
+Return ONLY valid JSON:
 {
-  "crop": {
-    "name": "Common crop name (e.g. Tomato, Cotton, Rice, Wheat)",
-    "scientificName": "Latin binomial if determinable (e.g. Solanum lycopersicum)",
-    "confidence": 88
-  },
-  "disease": {
-    "name": "Common disease name or 'None / Healthy Leaf'",
-    "scientificName": "Pathogen name (fungus, bacterium, virus) if applicable",
-    "confidence": 84
-  },
+  "crop": { "name": "Exact common plant/crop name", "scientificName": "Latin binomial or empty string", "confidence": 0-100 },
+  "disease": { "name": "Specific disease/pest/deficiency or 'None / Healthy Crop'", "scientificName": "Pathogen or pest Latin name or empty string", "confidence": 0-100 },
   "healthStatus": "Healthy" | "Suspected Disease" | "Pest Damage" | "Nutrient Deficiency" | "Inconclusive",
-  "confidenceScore": 85,
+  "confidenceScore": 0-100,
   "severityEstimate": "None" | "Low" | "Moderate" | "High" | "Severe" | "Inconclusive",
-  "visibleSymptoms": [
-    "Symptom 1 describing lesion appearance, chlorosis, or spot pattern",
-    "Symptom 2"
-  ],
-  "likelyCauses": [
-    "Fungal spore transmission via rain splash",
-    "High humidity and poor air circulation"
-  ],
+  "visibleSymptoms": ["specific symptom seen in this photo"],
+  "likelyCauses": ["likely biological or environmental cause"],
   "recommendations": {
-    "cultural": [
-      "Prune affected lower leaves to improve aeration",
-      "Avoid overhead sprinkler irrigation"
-    ],
-    "organic": [
-      "Apply certified neem oil (Azadirachtin 0.03%) during early evening",
-      "Bio-fungicide application such as Trichoderma viride"
-    ],
-    "preventive": [
-      "Practice crop rotation with non-solanaceous crops",
-      "Maintain wide spacing between rows"
-    ],
-    "cautiousChemicalNotes": [
-      "Any synthetic fungicide must strictly adhere to local government CIBRC approval and product label dilution rates."
-    ]
+    "cultural": ["field/cultural action"],
+    "organic": ["natural/bio-control action with safe dosage"],
+    "preventive": ["long-term prevention step"],
+    "cautiousChemicalNotes": ["conservative label/KVK-guided chemical note if relevant"]
   },
-  "expertConsultationNote": "Contact your local Krishi Vigyan Kendra (KVK) or district agricultural officer if symptoms spread to more than 20% of your crop canopy.",
-  "disclaimer": "AI-generated results are preliminary guidance, not a certified laboratory diagnosis. Consult a qualified agricultural expert when symptoms are unclear or the crop is seriously affected."
+  "expertConsultationNote": "When to contact KVK / agronomist",
+  "disclaimer": "Preliminary AI guidance, not a certified lab diagnosis."
 }`;
 
-    const payload = {
-      contents: [
-        {
-          parts: [
-            { text: prompt },
-            {
-              inlineData: {
-                mimeType: mimeType,
-                data: base64Image,
-              },
+  const payload = {
+    contents: [
+      {
+        parts: [
+          { text: prompt },
+          {
+            inlineData: {
+              mimeType: mimeType || 'image/jpeg',
+              data: base64Image,
             },
-          ],
-        },
-      ],
-      generationConfig: {
-        response_mime_type: 'application/json',
-        temperature: 0.2,
-      },
-    };
-
-    // Dynamically discover what models Google supports for this API key
-    const discovered = await fetchSupportedModels(config.aiProviderApiKey);
-
-    let candidates = [];
-    // User configured model (e.g. gemini-flash-latest) has #1 priority
-    if (config.aiModel) {
-      candidates.push({ version: 'v1beta', name: config.aiModel });
-    }
-
-    if (discovered.length > 0) {
-      const flashModels = discovered.filter((m) => m.name.toLowerCase().includes('flash'));
-      const otherModels = discovered.filter((m) => !m.name.toLowerCase().includes('flash'));
-      candidates.push(...flashModels, ...otherModels);
-    }
-
-    // Default backup models
-    candidates.push(
-      { version: 'v1beta', name: 'gemini-flash-latest' },
-      { version: 'v1beta', name: 'gemini-2.5-flash' },
-      { version: 'v1beta', name: 'gemini-2.0-flash' },
-      { version: 'v1beta', name: 'gemini-2.5-pro' },
-      { version: 'v1', name: 'gemini-flash-latest' }
-    );
-
-    // Deduplicate by version + name
-    const seen = new Set();
-    const uniqueCandidates = candidates.filter((c) => {
-      const key = `${c.version}/${c.name}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-
-    let lastError = null;
-    let successfulResult = null;
-
-    for (const item of uniqueCandidates) {
-      const { version = 'v1beta', name: currentModel } = item;
-      try {
-        const endpoint = `https://generativelanguage.googleapis.com/${version}/models/${currentModel}:generateContent`;
-
-        const res = await axios.post(endpoint, payload, {
-          headers: {
-            'Content-Type': 'application/json',
-            'X-goog-api-key': config.aiProviderApiKey,
           },
-          timeout: 60000,
-        });
+        ],
+      },
+    ],
+    generationConfig: {
+      response_mime_type: 'application/json',
+      temperature: 0.1,
+      maxOutputTokens: 1024,
+    },
+  };
 
-        const candidate = res.data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!candidate) {
-          throw new Error(`No diagnostic content returned from Gemini Vision (${currentModel}).`);
-        }
+  const { text, model } = await generateWithGeminiFallback({
+    payload,
+    timeoutMs: 22000,
+    requireImage: true,
+    contextLabel: 'Crop image analysis',
+  });
 
-        let cleanJson = candidate.trim();
-        if (cleanJson.startsWith('```')) {
-          cleanJson = cleanJson.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-        }
-        const parsed = JSON.parse(cleanJson);
-        parsed.providerMetadata = {
-          provider: 'Google Gemini Vision AI',
-          model: currentModel,
-          isDemoMode: false,
-        };
-
-        successfulResult = parsed;
-        console.log(`[GeminiVision] Successfully diagnosed using model: ${currentModel} (${version})`);
-        break;
-      } catch (modelErr) {
-        lastError = modelErr;
-        const msg = modelErr.response?.data?.error?.message || modelErr.message || '';
-        const status = modelErr.response?.status;
-
-        const isTemporary =
-          status === 503 ||
-          status === 429 ||
-          msg.includes('high demand') ||
-          msg.includes('overloaded') ||
-          msg.includes('Resource has been exhausted');
-
-        const isUnsupported =
-          status === 404 ||
-          msg.includes('Image input modality is not enabled') ||
-          msg.includes('is not supported');
-
-        if (isTemporary || isUnsupported) {
-          console.warn(`[GeminiVision] Model '${currentModel}' on ${version} skipped: ${msg}`);
-          if (isTemporary) {
-            await new Promise((resolve) => setTimeout(resolve, 1500));
-          }
-          continue;
-        }
-        throw modelErr;
-      }
-    }
-
-    if (!successfulResult) {
-      throw lastError || new Error('All candidate Gemini vision models failed.');
-    }
-
-    return successfulResult;
-  } catch (err) {
-    console.error('[GeminiVision] Error in crop analysis:', err.response?.data || err.message);
-    throw err;
-  }
+  const parsed = parseJsonFromModelText(text);
+  return normalizeDiagnosis(parsed, model);
 };

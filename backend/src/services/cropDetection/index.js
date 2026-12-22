@@ -12,36 +12,41 @@ export const detectCropDisease = async ({
   longitude = null,
   locationName = null,
 }) => {
-  let result = null;
-
-  const shouldUseLiveAi =
-    config.cropDetectionProvider !== 'demo' &&
-    Boolean(config.aiProviderApiKey) &&
-    config.aiProviderApiKey.trim().length > 0;
-
-  if (shouldUseLiveAi) {
-    try {
-      console.log(`[CropDetection] Invoking Gemini Vision model: ${config.aiModel}...`);
-      result = await analyzeCropWithGemini(imagePath, mimeType, targetLanguage);
-    } catch (err) {
-      const detailedError = err.response?.data?.error?.message || err.message;
-      console.warn(`[CropDetection] Gemini Vision failed (${detailedError}), falling back to demo mode`);
-      result = await analyzeCropDemo(imagePath, targetLanguage);
-      result.providerMetadata.fallbackReason = detailedError;
-    }
-  } else {
-    console.log('[CropDetection] Running in configured demo/development mode');
-    result = await analyzeCropDemo(imagePath, targetLanguage);
-  }
-
-  // Correlate with live weather and generate actionable 7-day future climate action plan
   const lat = latitude || 16.3067;
   const lon = longitude || 80.4365;
 
-  try {
-    const weather = await getWeatherData(lat, lon, locationName || 'Farm Location');
-    const temp = weather.current?.temperature ?? 28;
-    const humidity = weather.current?.humidity ?? 75;
+  // Fetch live weather IN PARALLEL with AI vision analysis to cut total scan time!
+  const weatherPromise = getWeatherData(lat, lon, locationName || 'Farm Location').catch((err) => {
+    console.warn('[CropDetection] Weather correlation unavailable:', err.message);
+    return null;
+  });
+
+  let result = null;
+
+  // Demo mode is ONLY used when explicitly configured (never silently on live AI errors!)
+  if (config.cropDetectionProvider === 'demo') {
+    console.log('[CropDetection] Explicitly configured in demo mode');
+    result = await analyzeCropDemo(imagePath, targetLanguage);
+  } else {
+    if (!config.aiProviderApiKey || config.aiProviderApiKey.trim().length === 0) {
+      const err = new Error(
+        'Gemini API key is missing. Configure AI_PROVIDER_API_KEY on the server to analyze real crop images.'
+      );
+      err.statusCode = 503;
+      err.code = 'AI_KEY_MISSING';
+      throw err;
+    }
+
+    // Run real Gemini Vision analysis — if it fails, propagate the REAL error instead of returning fake Tomato Early Blight!
+    result = await analyzeCropWithGemini(imagePath, mimeType, targetLanguage);
+  }
+
+  // Await weather (usually already resolved while Gemini ran)
+  const weather = await weatherPromise;
+
+  if (weather && weather.current) {
+    const temp = weather.current.temperature ?? 28;
+    const humidity = weather.current.humidity ?? 75;
 
     let assessment = '';
     if (humidity > 75) {
@@ -62,12 +67,11 @@ export const detectCropDisease = async ({
     result.climateActionPlan = generateClimateActionPlan({
       cropName: result.crop?.name || 'Crop',
       diseaseName: result.disease?.name || 'Foliar Symptom',
-      currentWeather: weather.current || {},
+      currentWeather: weather.current,
       forecastDays: weather.forecast || [],
       targetLanguage,
     });
-  } catch (weatherErr) {
-    console.warn('[CropDetection] Weather correlation unavailable, using standard agronomic baseline:', weatherErr.message);
+  } else {
     result.weatherContext = {
       temperature: 28,
       humidity: 75,

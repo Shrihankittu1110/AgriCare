@@ -6,7 +6,7 @@ export const scanService = {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
-      timeout: 45000,
+      timeout: 50000,
     });
     return res.data;
   },

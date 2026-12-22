@@ -1,5 +1,4 @@
-import axios from 'axios';
-import { config } from '../../config/env.js';
+import { generateWithGeminiFallback } from './geminiClient.js';
 
 export const askGeminiAssistant = async ({
   messages,
@@ -7,10 +6,6 @@ export const askGeminiAssistant = async ({
   cropContext = null,
   weatherContext = null,
 }) => {
-  if (!config.aiProviderApiKey) {
-    throw new Error('AI Provider API Key (Gemini) is not configured.');
-  }
-
   const langInstruction =
     targetLanguage === 'te'
       ? 'You MUST reply in natural, fluent Telugu (తెలుగు). Keep scientific names and standard agrochemical units in recognizable format.'
@@ -39,37 +34,30 @@ Guidelines:
     parts: [{ text: m.content }],
   }));
 
-  // Prepend system prompt to the first user message
   if (formattedContents.length > 0 && formattedContents[0].role === 'user') {
     formattedContents[0].parts[0].text = `${contextPrefix}\n\nUser Question:\n${formattedContents[0].parts[0].text}`;
   }
-
-  const modelName = config.aiModel || 'gemini-3.1-flash-lite';
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${config.aiProviderApiKey}`;
 
   const payload = {
     contents: formattedContents,
     generationConfig: {
       temperature: 0.3,
-      maxOutputTokens: 1000,
+      maxOutputTokens: 900,
     },
   };
 
-  const res = await axios.post(endpoint, payload, {
-    headers: { 'Content-Type': 'application/json' },
-    timeout: 25000,
+  const { text, model } = await generateWithGeminiFallback({
+    payload,
+    timeoutMs: 22000,
+    requireImage: false,
+    contextLabel: 'AI assistant response',
   });
 
-  const reply = res.data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!reply) {
-    throw new Error('No answer returned from Gemini Assistant.');
-  }
-
   return {
-    content: reply,
+    content: text,
     providerMetadata: {
       provider: 'Google Gemini Generative AI',
-      model: modelName,
+      model,
       isDemoMode: false,
     },
   };

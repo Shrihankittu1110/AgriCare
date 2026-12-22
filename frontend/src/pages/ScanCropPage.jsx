@@ -7,6 +7,7 @@ import { ScanGuidance } from '../components/scan/ScanGuidance';
 import { ScanResultCard } from '../components/scan/ScanResultCard';
 import { PermissionModal } from '../components/common/PermissionModal';
 import { scanService } from '../services/scanService';
+import { compressLeafImage } from '../utils/imageCompressor';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
@@ -78,8 +79,10 @@ export const ScanCropPage = () => {
     setIsAnalyzing(true);
     setError(null);
 
+    const optimizedFile = await compressLeafImage(selectedFile);
+
     const formData = new FormData();
-    formData.append('image', selectedFile);
+    formData.append('image', optimizedFile);
     formData.append('language', i18n.language);
     if (user?.location?.latitude) {
       formData.append('latitude', user.location.latitude);
@@ -95,7 +98,16 @@ export const ScanCropPage = () => {
       }
     } catch (err) {
       console.error('[ScanCropPage] Analysis failed:', err);
-      const msg = err.response?.data?.message || 'Failed to complete leaf analysis. Please try again.';
+      const status = err.response?.status;
+      const serverMsg = err.response?.data?.message;
+      let msg = serverMsg || 'Failed to complete leaf analysis. Please try again.';
+      if (!serverMsg && err.code === 'ECONNABORTED') {
+        msg = 'Analysis timed out. Please try again with a clearer photo or better connection.';
+      } else if (!serverMsg && status === 429) {
+        msg = 'AI quota limit reached right now. Please wait a minute and retry.';
+      } else if (!serverMsg && status === 503) {
+        msg = 'AI service is temporarily busy. Please retry in a few seconds.';
+      }
       setError(msg);
       showToast(msg, 'error');
     } finally {
@@ -211,9 +223,20 @@ export const ScanCropPage = () => {
           )}
 
           {error && (
-            <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-2xl text-xs font-medium flex items-center gap-2 max-w-md mx-auto">
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
-              <span>{error}</span>
+            <div className="p-4 bg-red-50 border border-red-200 text-red-800 rounded-2xl text-xs font-medium flex flex-col sm:flex-row sm:items-center justify-between gap-3 max-w-lg mx-auto">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-600" />
+                <span>{error}</span>
+              </div>
+              {selectedFile && !isAnalyzing && (
+                <button
+                  type="button"
+                  onClick={handleAnalyze}
+                  className="self-end sm:self-center px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-[11px] font-bold flex-shrink-0 transition-colors"
+                >
+                  Retry
+                </button>
+              )}
             </div>
           )}
 

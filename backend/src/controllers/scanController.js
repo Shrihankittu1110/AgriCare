@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { CropScan } from '../models/CropScan.js';
 import { detectCropDisease } from '../services/cropDetection/index.js';
-import { translateScanData } from '../services/cropDetection/scanTranslator.js';
+import { extractScanSnapshot, translateScanData } from '../services/cropDetection/scanTranslator.js';
 
 export const analyzeScan = async (req, res, next) => {
   try {
@@ -31,7 +31,20 @@ export const analyzeScan = async (req, res, next) => {
       locationName: locationName || req.user.location?.name,
     });
 
-    // Create database record
+    const initialSnapshot = extractScanSnapshot({
+      crop: diagnostic.crop,
+      disease: diagnostic.disease,
+      healthStatus: diagnostic.healthStatus,
+      severityEstimate: diagnostic.severityEstimate,
+      visibleSymptoms: diagnostic.visibleSymptoms,
+      likelyCauses: diagnostic.likelyCauses,
+      recommendations: diagnostic.recommendations,
+      climateActionPlan: diagnostic.climateActionPlan || {},
+      expertConsultationNote: diagnostic.expertConsultationNote,
+      disclaimer: diagnostic.disclaimer,
+    });
+
+    // Create database record with cached initial language snapshot
     const scan = await CropScan.create({
       userId: req.user._id,
       imagePath,
@@ -52,6 +65,9 @@ export const analyzeScan = async (req, res, next) => {
       disclaimer: diagnostic.disclaimer,
       providerMetadata: diagnostic.providerMetadata,
       language: targetLanguage,
+      translations: {
+        [targetLanguage]: initialSnapshot,
+      },
     });
 
     res.status(201).json({
@@ -191,25 +207,81 @@ export const translateScan = async (req, res, next) => {
     const { language = 'en' } = req.body;
     const targetLanguage = ['en', 'te', 'hi'].includes(language) ? language : 'en';
 
-    const translated = await translateScanData(scan, targetLanguage);
+    const currentLang = scan.language || 'en';
+    const existingCache = scan.translations && typeof scan.translations === 'object' ? { ...scan.translations } : {};
 
-    scan.crop = translated.crop;
-    scan.disease = translated.disease;
-    scan.healthStatus = translated.healthStatus;
-    scan.severityEstimate = translated.severityEstimate;
-    scan.visibleSymptoms = translated.visibleSymptoms;
-    scan.likelyCauses = translated.likelyCauses;
-    scan.recommendations = translated.recommendations;
-    scan.climateActionPlan = translated.climateActionPlan;
-    scan.expertConsultationNote = translated.expertConsultationNote;
-    scan.disclaimer = translated.disclaimer;
-    scan.language = targetLanguage;
+    // Ensure current version is preserved in cache before switching (handles older scans)
+    if (!existingCache[currentLang]) {
+      existingCache[currentLang] = extractScanSnapshot(scan);
+    }
 
+    // 1. Instant zero-API-call cache hit!
+    if (existingCache[targetLanguage]) {
+      const cached = existingCache[targetLanguage];
+      scan.crop = cached.crop;
+      scan.disease = cached.disease;
+      scan.healthStatus = cached.healthStatus;
+      scan.severityEstimate = cached.severityEstimate;
+      scan.visibleSymptoms = cached.visibleSymptoms;
+      scan.likelyCauses = cached.likelyCauses;
+      scan.recommendations = cached.recommendations;
+      scan.climateActionPlan = cached.climateActionPlan || scan.climateActionPlan;
+      scan.expertConsultationNote = cached.expertConsultationNote;
+      scan.disclaimer = cached.disclaimer;
+      scan.language = targetLanguage;
+      scan.translations = existingCache;
+      scan.markModified('translations');
+      await scan.save();
+
+      return res.json({
+        success: true,
+        translated: true,
+        fromCache: true,
+        message: `Switched to ${targetLanguage} (cached).`,
+        scan,
+      });
+    }
+
+    // 2. Translate from canonical source snapshot (prefer English if available)
+    const sourceSnapshot = existingCache.en || existingCache[currentLang];
+    const result = await translateScanData(sourceSnapshot, scan.weatherContext || {}, targetLanguage);
+
+    if (result.translated) {
+      existingCache[targetLanguage] = extractScanSnapshot(result);
+      scan.crop = result.crop;
+      scan.disease = result.disease;
+      scan.healthStatus = result.healthStatus;
+      scan.severityEstimate = result.severityEstimate;
+      scan.visibleSymptoms = result.visibleSymptoms;
+      scan.likelyCauses = result.likelyCauses;
+      scan.recommendations = result.recommendations;
+      scan.climateActionPlan = result.climateActionPlan;
+      scan.expertConsultationNote = result.expertConsultationNote;
+      scan.disclaimer = result.disclaimer;
+      scan.language = targetLanguage;
+      scan.translations = existingCache;
+      scan.markModified('translations');
+      await scan.save();
+
+      return res.json({
+        success: true,
+        translated: true,
+        fromCache: false,
+        message: `Diagnostic report translated to ${targetLanguage}.`,
+        scan,
+      });
+    }
+
+    // 3. Translation failed — keep original diagnosis and DB state completely intact!
+    scan.translations = existingCache;
+    scan.markModified('translations');
     await scan.save();
 
-    res.json({
+    return res.json({
       success: true,
-      message: `Diagnostic report translated to ${targetLanguage}.`,
+      translated: false,
+      fromCache: false,
+      message: result.warning || 'Live translation unavailable right now. Showing original diagnosis.',
       scan,
     });
   } catch (err) {

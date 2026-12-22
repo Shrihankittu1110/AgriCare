@@ -27,9 +27,11 @@ import { useTranslation } from 'react-i18next';
 import { useSpeechSynthesis } from '../../hooks/useSpeechSynthesis';
 import { scanService } from '../../services/scanService';
 import { resolveImageUrl } from '../../utils/imageUrl';
+import { useToast } from '../../context/ToastContext';
 
 export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
   const { t, i18n } = useTranslation();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const [currentScan, setCurrentScan] = useState(scan);
   const [activeTab, setActiveTab] = useState('cultural'); // 'cultural' | 'organic' | 'preventive'
@@ -173,11 +175,16 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
           if (onScanUpdated) {
             onScanUpdated(res.scan);
           }
+          if (res.translated === false) {
+            showToast(res.message || 'Translation temporarily unavailable. Showing original report.', 'warning');
+            return;
+          }
         }
       }
       i18n.changeLanguage(targetLang);
     } catch (err) {
       console.warn('[ScanResultCard] Translation failed:', err);
+      showToast(err.response?.data?.message || 'Could not translate report right now.', 'error');
     } finally {
       setIsTranslating(false);
     }

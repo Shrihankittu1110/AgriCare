@@ -96,6 +96,10 @@ const cropScanSchema = new mongoose.Schema(
       enum: ['en', 'te', 'hi'],
       default: 'en',
     },
+    translations: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
   },
   {
     timestamps: true,
