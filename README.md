@@ -4,7 +4,7 @@
 [![Vite](https://img.shields.io/badge/Vite-6.0-646CFF?style=for-the-badge&logo=vite)](https://vitejs.dev)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-38B2AC?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com)
 [![Languages](https://img.shields.io/badge/Languages-English%20|%20తెలుగు%20|%20हिन्दी-F59E0B?style=for-the-badge)]()
-[![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)]()
+
 
 **AgriCare AI** is a modern, responsive, full-stack MERN web application engineered for farmers, agronomists, and agricultural extension workers across India. It provides real-time crop leaf health diagnostics, localized weather risk forecasts, conservative cultural remedies, and an interactive voice-enabled AI agricultural advisor supporting **English**, **Telugu (తెలుగు)**, and **Hindi (हिन्दी)**.
 
