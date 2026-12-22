@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { UploadCloud, Image as ImageIcon, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,6 +7,19 @@ export const ImageUploader = ({ onImageSelected, selectedFile, onClear }) => {
   const fileInputRef = useRef(null);
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+
+  useEffect(() => {
+    if (!selectedFile) {
+      setPreviewUrl('');
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setPreviewUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [selectedFile]);
 
   const validateAndSelect = (file) => {
     setError(null);
@@ -58,7 +71,7 @@ export const ImageUploader = ({ onImageSelected, selectedFile, onClear }) => {
         <div className="relative rounded-3xl overflow-hidden bg-white border border-agri-200 shadow-card p-4">
           <div className="relative aspect-[4/3] w-full max-h-[380px] rounded-2xl overflow-hidden bg-gray-100 flex items-center justify-center">
             <img
-              src={URL.createObjectURL(selectedFile)}
+              src={previewUrl}
               alt="Selected crop leaf preview"
               className="w-full h-full object-contain"
             />

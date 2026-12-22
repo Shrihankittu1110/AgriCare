@@ -498,7 +498,7 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
               {onScanAnother && (
                 <button
                   onClick={onScanAnother}
-                  className="py-2.5 px-4 text-xs font-semibold text-agri-700 hover:bg-agri-50 rounded-xl transition-all ml-auto"
+                  className="py-2.5 px-4 text-xs font-semibold text-agri-700 hover:bg-agri-50 rounded-xl transition-all sm:ml-auto"
                 >
                   {language === 'te'
                     ? 'మరొక ఆకును పరీక్షించండి'
@@ -661,10 +661,10 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
           </h4>
 
           {/* Tab Navigation */}
-          <div className="flex border-b border-gray-200 mb-4 gap-2">
+          <div className="flex overflow-x-auto border-b border-gray-200 mb-4 gap-2 -mx-1 px-1">
             <button
               onClick={() => setActiveTab('cultural')}
-              className={`pb-2.5 px-3 text-xs font-bold border-b-2 transition-colors ${
+              className={`pb-2.5 px-3 text-xs font-bold border-b-2 transition-colors whitespace-nowrap flex-shrink-0 ${
                 activeTab === 'cultural'
                   ? 'border-agri-600 text-agri-700'
                   : 'border-transparent text-gray-500 hover:text-gray-700'
@@ -674,7 +674,7 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
             </button>
             <button
               onClick={() => setActiveTab('organic')}
-              className={`pb-2.5 px-3 text-xs font-bold border-b-2 transition-colors ${
+              className={`pb-2.5 px-3 text-xs font-bold border-b-2 transition-colors whitespace-nowrap flex-shrink-0 ${
                 activeTab === 'organic'
                   ? 'border-agri-600 text-agri-700'
                   : 'border-transparent text-gray-500 hover:text-gray-700'
@@ -684,7 +684,7 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
             </button>
             <button
               onClick={() => setActiveTab('preventive')}
-              className={`pb-2.5 px-3 text-xs font-bold border-b-2 transition-colors ${
+              className={`pb-2.5 px-3 text-xs font-bold border-b-2 transition-colors whitespace-nowrap flex-shrink-0 ${
                 activeTab === 'preventive'
                   ? 'border-agri-600 text-agri-700'
                   : 'border-transparent text-gray-500 hover:text-gray-700'

@@ -47,3 +47,8 @@
 .animate-wave-4 {
   animation: voice-wave 1s ease-in-out infinite 0.1s;
 }
+
+/* Safe area padding for mobile bottom navigation (iPhone home indicator / gesture bar) */
+.safe-area-pb {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}

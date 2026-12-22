@@ -147,10 +147,11 @@ export const WeatherPage = () => {
             <button
               type="submit"
               disabled={isSearching}
-              className="py-2.5 px-4 bg-agri-600 hover:bg-agri-700 disabled:opacity-50 text-white font-bold rounded-2xl text-xs transition-colors flex items-center gap-1.5 shadow-sm"
+              className="py-2.5 px-3 sm:px-4 bg-agri-600 hover:bg-agri-700 disabled:opacity-50 text-white font-bold rounded-2xl text-xs transition-colors flex items-center gap-1.5 shadow-sm flex-shrink-0"
+              aria-label={t('weather.searchBtn')}
             >
               {isSearching ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
-              <span>{t('weather.searchBtn')}</span>
+              <span className="hidden sm:inline">{t('weather.searchBtn')}</span>
             </button>
           </form>
 

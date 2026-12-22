@@ -46,7 +46,7 @@ export const ChatWindow = ({
   };
 
   return (
-    <div className="flex flex-col h-[75vh] min-h-[500px] bg-white rounded-3xl border border-agri-100 shadow-card overflow-hidden">
+    <div className="flex flex-col h-[calc(100dvh-13rem)] sm:h-[75vh] min-h-[380px] bg-white rounded-3xl border border-agri-100 shadow-card overflow-hidden">
       {/* Chat Header */}
       <div className="p-4 sm:p-5 border-b border-agri-100 bg-gradient-to-r from-agri-50/60 to-white flex items-center justify-between">
         <div className="flex items-center gap-3">
