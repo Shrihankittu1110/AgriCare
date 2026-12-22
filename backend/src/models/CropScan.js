@@ -16,6 +16,10 @@ const cropScanSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    imagePublicId: {
+      type: String,
+      default: '',
+    },
     originalFilename: {
       type: String,
       default: '',

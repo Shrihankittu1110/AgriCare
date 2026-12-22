@@ -23,7 +23,7 @@ export const validateRegister = (req, res, next) => {
     });
   }
 
-  if (confirmPassword && password !== confirmPassword) {
+  if (confirmPassword !== undefined && password !== confirmPassword) {
     return res.status(400).json({
       success: false,
       message: 'Passwords do not match.',
@@ -40,6 +40,47 @@ export const validateLogin = (req, res, next) => {
     return res.status(400).json({
       success: false,
       message: 'Both email and password are required.',
+    });
+  }
+
+  next();
+};
+
+export const validateForgotPassword = (req, res, next) => {
+  const { email } = req.body;
+  const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+
+  if (!email || typeof email !== 'string' || !emailRegex.test(email.trim())) {
+    return res.status(400).json({
+      success: false,
+      message: 'Please provide a valid email address.',
+    });
+  }
+
+  next();
+};
+
+export const validateResetPassword = (req, res, next) => {
+  const { token, password, confirmPassword } = req.body;
+
+  if (!token || typeof token !== 'string' || token.trim().length < 16) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid or missing password reset token.',
+    });
+  }
+
+  if (!password || typeof password !== 'string' || password.length < 6) {
+    return res.status(400).json({
+      success: false,
+      message: 'New password must be at least 6 characters long.',
+    });
+  }
+
+  if (confirmPassword !== undefined && password !== confirmPassword) {
+    return res.status(400).json({
+      success: false,
+      message: 'Passwords do not match.',
     });
   }
 

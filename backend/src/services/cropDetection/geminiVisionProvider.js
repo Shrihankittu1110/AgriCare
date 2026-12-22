@@ -25,7 +25,7 @@ const clampScore = (val, fallback = 70) => {
   return Math.max(0, Math.min(100, Math.round(num)));
 };
 
-const normalizeDiagnosis = (raw, modelName) => {
+export const normalizeDiagnosis = (raw, modelName, providerName = 'Google Gemini Vision AI') => {
   const cropName = raw?.crop?.name?.trim() || 'Unidentified Plant';
   const diseaseName = raw?.disease?.name?.trim() || 'Inconclusive Observation';
   const healthStatus = VALID_HEALTH_STATUSES.includes(raw?.healthStatus)
@@ -68,7 +68,7 @@ const normalizeDiagnosis = (raw, modelName) => {
         ? raw.disclaimer.trim()
         : 'AI-generated results provide preliminary guidance, not a certified laboratory diagnosis. Consult a qualified agricultural expert when symptoms are unclear or the crop is seriously affected.',
     providerMetadata: {
-      provider: 'Google Gemini Vision AI',
+      provider: providerName,
       model: modelName,
       isDemoMode: false,
       fallbackReason: '',
@@ -76,10 +76,7 @@ const normalizeDiagnosis = (raw, modelName) => {
   };
 };
 
-export const analyzeCropWithGemini = async (imagePath, mimeType = 'image/jpeg', targetLanguage = 'en') => {
-  const imageBytes = fs.readFileSync(imagePath);
-  const base64Image = imageBytes.toString('base64');
-
+export const buildCropDiagnosticPrompt = (targetLanguage = 'en') => {
   const langLabel =
     targetLanguage === 'te'
       ? 'Telugu (తెలుగు)'
@@ -87,7 +84,7 @@ export const analyzeCropWithGemini = async (imagePath, mimeType = 'image/jpeg', 
       ? 'Hindi (हिन्दी)'
       : 'English';
 
-  const prompt = `You are a senior agricultural botanist and plant pathologist.
+  return `You are a senior agricultural botanist and plant pathologist.
 Carefully inspect this image in two steps:
 1. IDENTIFY THE EXACT PLANT/CROP FIRST by looking at leaf shape, venation (parallel monocot veins like maize/rice/sugarcane/wheat vs netted dicot veins like tomato/cotton/chilli/mango/rose), margins, stem, fruit, flower, boll, or canopy structure. Do NOT guess Tomato unless it clearly shows tomato foliage/fruit.
 2. DIAGNOSE THE ACTUAL CONDITION visible in the image:
@@ -118,6 +115,12 @@ Return ONLY valid JSON:
   "expertConsultationNote": "When to contact KVK / agronomist",
   "disclaimer": "Preliminary AI guidance, not a certified lab diagnosis."
 }`;
+};
+
+export const analyzeCropWithGemini = async (imagePath, mimeType = 'image/jpeg', targetLanguage = 'en') => {
+  const imageBytes = fs.readFileSync(imagePath);
+  const base64Image = imageBytes.toString('base64');
+  const prompt = buildCropDiagnosticPrompt(targetLanguage);
 
   const payload = {
     contents: [

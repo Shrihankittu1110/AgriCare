@@ -1,5 +1,11 @@
 import { config } from '../../config/env.js';
-import { analyzeCropWithGemini } from './geminiVisionProvider.js';
+import {
+  analyzeCropWithGemini,
+  buildCropDiagnosticPrompt,
+  normalizeDiagnosis,
+} from './geminiVisionProvider.js';
+import { parseJsonFromModelText } from '../ai/geminiClient.js';
+import { generateWithOpenRouter, isOpenRouterConfigured } from '../ai/openRouterClient.js';
 import { analyzeCropDemo } from './demoCropProvider.js';
 import { getWeatherData } from '../weather/index.js';
 import { generateClimateActionPlan } from '../recommendations/weatherAgronomyEngine.js';
@@ -28,17 +34,53 @@ export const detectCropDisease = async ({
     console.log('[CropDetection] Explicitly configured in demo mode');
     result = await analyzeCropDemo(imagePath, targetLanguage);
   } else {
-    if (!config.aiProviderApiKey || config.aiProviderApiKey.trim().length === 0) {
+    if (!config.aiProviderApiKey && !isOpenRouterConfigured()) {
       const err = new Error(
-        'Gemini API key is missing. Configure AI_PROVIDER_API_KEY on the server to analyze real crop images.'
+        'No live AI provider API key is configured. Set AI_PROVIDER_API_KEY (or OPENROUTER_API_KEY) on the server to analyze crop images.'
       );
       err.statusCode = 503;
       err.code = 'AI_KEY_MISSING';
       throw err;
     }
 
-    // Run real Gemini Vision analysis — if it fails, propagate the REAL error instead of returning fake Tomato Early Blight!
-    result = await analyzeCropWithGemini(imagePath, mimeType, targetLanguage);
+    // 1. Primary: Google Gemini Vision (Flash-Lite prioritized)
+    let geminiErr = null;
+    if (config.aiProviderApiKey) {
+      try {
+        result = await analyzeCropWithGemini(imagePath, mimeType, targetLanguage);
+      } catch (err) {
+        geminiErr = err;
+        console.warn(`[CropDetection] Primary Gemini Vision failed: ${err.message}`);
+      }
+    }
+
+    // 2. Optional backup: OpenRouter vision model (only if OPENROUTER_API_KEY is configured)
+    if (!result && isOpenRouterConfigured()) {
+      try {
+        console.log(`[CropDetection] Trying backup OpenRouter model: ${config.openRouterModel}...`);
+        const prompt = buildCropDiagnosticPrompt(targetLanguage);
+        const backup = await generateWithOpenRouter({
+          prompt,
+          imagePath,
+          mimeType,
+          expectJson: true,
+          timeoutMs: 25000,
+        });
+        const parsed = parseJsonFromModelText(backup.text);
+        result = normalizeDiagnosis(parsed, backup.model, 'OpenRouter Vision AI (Backup)');
+        if (geminiErr) {
+          result.providerMetadata.fallbackReason = `Gemini failed: ${geminiErr.message}`;
+        }
+      } catch (backupErr) {
+        console.warn(`[CropDetection] Backup OpenRouter failed: ${backupErr.message}`);
+        throw geminiErr || backupErr;
+      }
+    }
+
+    // 3. No fake Tomato Early Blight fallback — surface the real error honestly!
+    if (!result) {
+      throw geminiErr || new Error('Crop image analysis failed across all configured AI providers.');
+    }
   }
 
   // Await weather (usually already resolved while Gemini ran)

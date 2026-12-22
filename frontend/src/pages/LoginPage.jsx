@@ -92,9 +92,17 @@ export const LoginPage = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1.5">
-              {t('auth.password')}
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-bold text-gray-700">
+                {t('auth.password')}
+              </label>
+              <Link
+                to="/forgot-password"
+                className="text-[11px] font-semibold text-agri-700 hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <div className="relative flex items-center">
               <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 pointer-events-none" />
               <input

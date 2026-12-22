@@ -1,8 +1,13 @@
 import fs from 'fs';
 import path from 'path';
 import { CropScan } from '../models/CropScan.js';
+import { isCloudinaryConfigured } from '../config/env.js';
 import { detectCropDisease } from '../services/cropDetection/index.js';
 import { extractScanSnapshot, translateScanData } from '../services/cropDetection/scanTranslator.js';
+import {
+  uploadImageToCloudinary,
+  deleteImageFromCloudinary,
+} from '../services/storage/cloudinaryService.js';
 
 export const analyzeScan = async (req, res, next) => {
   try {
@@ -19,7 +24,9 @@ export const analyzeScan = async (req, res, next) => {
     const imagePath = req.file.path;
     const mimeType = req.file.mimetype;
     const filename = req.file.filename;
-    const imageUrl = `/uploads/${filename}`;
+    let storedImagePath = imagePath;
+    let storedImageUrl = `/uploads/${filename}`;
+    let imagePublicId = '';
 
     // Perform AI analysis
     const diagnostic = await detectCropDisease({
@@ -30,6 +37,24 @@ export const analyzeScan = async (req, res, next) => {
       longitude: longitude ? parseFloat(longitude) : req.user.location?.longitude,
       locationName: locationName || req.user.location?.name,
     });
+
+    // Persist image in Cloudinary when configured (so Render redeploys never break thumbnails)
+    if (isCloudinaryConfigured()) {
+      try {
+        const uploaded = await uploadImageToCloudinary(imagePath, mimeType);
+        if (uploaded?.secureUrl) {
+          storedImageUrl = uploaded.secureUrl;
+          storedImagePath = uploaded.secureUrl;
+          imagePublicId = uploaded.publicId || '';
+          // Clean up temporary local file after successful cloud upload
+          if (fs.existsSync(imagePath)) {
+            fs.unlinkSync(imagePath);
+          }
+        }
+      } catch (cloudErr) {
+        console.warn('[ScanController] Cloudinary upload failed, retaining local file:', cloudErr.message);
+      }
+    }
 
     const initialSnapshot = extractScanSnapshot({
       crop: diagnostic.crop,
@@ -47,8 +72,9 @@ export const analyzeScan = async (req, res, next) => {
     // Create database record with cached initial language snapshot
     const scan = await CropScan.create({
       userId: req.user._id,
-      imagePath,
-      imageUrl,
+      imagePath: storedImagePath,
+      imageUrl: storedImageUrl,
+      imagePublicId,
       originalFilename: req.file.originalname,
       fileSize: req.file.size,
       crop: diagnostic.crop,
@@ -166,8 +192,10 @@ export const deleteScan = async (req, res, next) => {
       });
     }
 
-    // Safely delete image file from storage if it exists
-    if (scan.imagePath && fs.existsSync(scan.imagePath)) {
+    // Delete image from Cloudinary if stored remotely, else delete local file
+    if (scan.imagePublicId) {
+      await deleteImageFromCloudinary(scan.imagePublicId);
+    } else if (scan.imagePath && !scan.imagePath.startsWith('http') && fs.existsSync(scan.imagePath)) {
       try {
         fs.unlinkSync(scan.imagePath);
       } catch (fileErr) {

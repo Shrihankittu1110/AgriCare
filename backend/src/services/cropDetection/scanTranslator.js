@@ -1,5 +1,6 @@
 import { config } from '../../config/env.js';
 import { generateWithGeminiFallback, parseJsonFromModelText } from '../ai/geminiClient.js';
+import { generateWithOpenRouter, isOpenRouterConfigured } from '../ai/openRouterClient.js';
 import { generateClimateActionPlan } from '../recommendations/weatherAgronomyEngine.js';
 
 export const extractScanSnapshot = (scan) => ({
@@ -50,7 +51,7 @@ export const translateScanData = async (sourceSnapshot, weatherContext, targetLa
     targetLanguage: lang,
   });
 
-  if (!config.aiProviderApiKey || config.cropDetectionProvider === 'demo') {
+  if ((!config.aiProviderApiKey && !isOpenRouterConfigured()) || config.cropDetectionProvider === 'demo') {
     return {
       ...sourceSnapshot,
       climateActionPlan,
@@ -100,19 +101,38 @@ Return ONLY valid JSON:
 }`;
 
   try {
-    const { text } = await generateWithGeminiFallback({
-      payload: {
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          response_mime_type: 'application/json',
-          temperature: 0.1,
-          maxOutputTokens: 1024,
-        },
-      },
-      timeoutMs: 18000,
-      requireImage: false,
-      contextLabel: 'Report translation',
-    });
+    let text = null;
+
+    if (config.aiProviderApiKey) {
+      try {
+        const gem = await generateWithGeminiFallback({
+          payload: {
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              response_mime_type: 'application/json',
+              temperature: 0.1,
+              maxOutputTokens: 1024,
+            },
+          },
+          timeoutMs: 18000,
+          requireImage: false,
+          contextLabel: 'Report translation',
+        });
+        text = gem.text;
+      } catch (gemErr) {
+        if (!isOpenRouterConfigured()) throw gemErr;
+        console.warn('[ScanTranslator] Gemini failed, trying OpenRouter backup:', gemErr.message);
+      }
+    }
+
+    if (!text && isOpenRouterConfigured()) {
+      const backup = await generateWithOpenRouter({
+        prompt,
+        expectJson: true,
+        timeoutMs: 20000,
+      });
+      text = backup.text;
+    }
 
     const parsed = parseJsonFromModelText(text);
 

@@ -32,6 +32,14 @@ export const authenticate = async (req, res, next) => {
       });
     }
 
+    // Invalidate JWTs issued before the user's last password reset
+    if (user.passwordChangedAt && decoded.iat && decoded.iat * 1000 < user.passwordChangedAt.getTime() - 1000) {
+      return res.status(401).json({
+        success: false,
+        message: 'Password was recently changed. Please log in again.',
+      });
+    }
+
     req.user = user;
     next();
   } catch (err) {

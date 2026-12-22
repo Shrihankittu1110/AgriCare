@@ -1,9 +1,10 @@
 import app from './app.js';
 import { connectDB, disconnectDB } from './config/db.js';
-import { config } from './config/env.js';
+import { config, validateProductionEnv } from './config/env.js';
 
 const startServer = async () => {
   try {
+    validateProductionEnv();
     await connectDB();
 
     const server = app.listen(config.port, () => {
