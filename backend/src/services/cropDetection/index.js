@@ -83,6 +83,13 @@ export const detectCropDisease = async ({
     }
   }
 
+  // For non-crop / inconclusive images, do NOT attach weather predictions or treatment plans!
+  if (result.healthStatus === 'Inconclusive') {
+    result.weatherContext = {};
+    result.climateActionPlan = {};
+    return result;
+  }
+
   // Await weather (usually already resolved while Gemini ran)
   const weather = await weatherPromise;
 

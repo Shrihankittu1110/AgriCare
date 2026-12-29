@@ -71,8 +71,46 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
     language = 'en',
   } = currentScan;
 
-  // Fallback climate action plan if scan didn't have one populated
-  const activeClimatePlan = climateActionPlan?.climateSummary
+  const isInconclusive =
+    healthStatus === 'Inconclusive' ||
+    /inconclusive|నిర్ధారణ కాలేదు|अस्पष्ट|अनिर्धारित/i.test(healthStatus || '') ||
+    /^(inconclusive|no crop detected|not a crop)/i.test(crop?.name || '');
+
+  const isPlaceholder = (val) => {
+    const s = (val || '').trim().toLowerCase();
+    return !s || s === 'none' || s === 'n/a' || s === 'not applicable' || s === 'nil';
+  };
+
+  const cleanSymptoms = (visibleSymptoms || []).filter((s) => !isPlaceholder(s));
+  const cleanCauses = (likelyCauses || []).filter((c) => !isPlaceholder(c));
+  const cleanCultural = (recommendations.cultural || []).filter((r) => !isPlaceholder(r));
+  const cleanOrganic = (recommendations.organic || []).filter((r) => !isPlaceholder(r));
+  const cleanPreventive = (recommendations.preventive || []).filter((r) => !isPlaceholder(r));
+  const cleanChemicalNotes = (recommendations.cautiousChemicalNotes || []).filter((r) => !isPlaceholder(r));
+  const hasAnyRecommendations =
+    cleanCultural.length > 0 || cleanOrganic.length > 0 || cleanPreventive.length > 0 || cleanChemicalNotes.length > 0;
+
+  // Display title — NEVER show "/ Healthy Crop" for an inconclusive / non-crop photo
+  const displayCropTitle = isInconclusive
+    ? language === 'te'
+      ? 'పంట గుర్తించబడలేదు'
+      : language === 'hi'
+      ? 'कोई फसल नहीं मिली'
+      : 'No Crop Detected'
+    : crop?.name || 'Crop Leaf';
+
+  const displayDiseaseTitle = isInconclusive
+    ? language === 'te'
+      ? 'ఇది పంట ఫోటో కాదు'
+      : language === 'hi'
+      ? 'यह फसल की तस्वीर नहीं है'
+      : 'Not a Crop Image'
+    : disease?.name || 'Observation';
+
+  // Fallback climate action plan ONLY for valid crop scans (never for inconclusive / wrong images)
+  const activeClimatePlan = isInconclusive
+    ? null
+    : climateActionPlan?.climateSummary
     ? climateActionPlan
     : {
         climateSummary:
@@ -199,6 +237,24 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
 
     const currentLang = currentScan.language || i18n.language || 'en';
     let script = '';
+
+    if (isInconclusive) {
+      if (currentLang === 'te') {
+        script = `అగ్రికేర్ గమనిక. ${displayCropTitle}. ${displayDiseaseTitle}. `;
+        if (cleanSymptoms.length > 0) script += `${cleanSymptoms.join('. ')}. `;
+        script += `దయచేసి స్పష్టమైన మొక్క ఆకు, కాండం లేదా పండు ఫోటోను అప్‌లోడ్ చేయండి.`;
+      } else if (currentLang === 'hi') {
+        script = `एग्रीकेयर सूचना। ${displayCropTitle}। ${displayDiseaseTitle}। `;
+        if (cleanSymptoms.length > 0) script += `${cleanSymptoms.join('. ')}। `;
+        script += `कृपया फसल की पत्ती, तने या फल की साफ तस्वीर अपलोड करें।`;
+      } else {
+        script = `AgriCare Notice. ${displayCropTitle}. ${displayDiseaseTitle}. `;
+        if (cleanSymptoms.length > 0) script += `${cleanSymptoms.join('. ')}. `;
+        script += `Please upload a clear, close-up photograph of a plant leaf, stem, or fruit for accurate analysis.`;
+      }
+      speak(script, currentLang, currentScan._id);
+      return;
+    }
 
     if (currentLang === 'te') {
       script = `అగ్రికేర్ వ్యాధి నిర్ధారణ నివేదిక. పంట: ${crop?.name || 'పంట'}. గుర్తించిన సమస్య: ${disease?.name || 'పరిశీలన'}. పరిస్థితి: ${healthStatus || 'సాధారణం'}. నిర్ధారణ స్థాయి: ${confidenceScore} శాతం. `;
@@ -427,12 +483,14 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
                 )}
               </div>
 
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-agri-dark tracking-tight mb-1">
-                {crop?.name || 'Crop Leaf'} —{' '}
-                <span className="text-agri-700">{disease?.name || 'Observation'}</span>
+              <h2 className={`text-2xl sm:text-3xl font-extrabold tracking-tight mb-1 ${isInconclusive ? 'text-amber-900' : 'text-agri-dark'}`}>
+                {displayCropTitle} —{' '}
+                <span className={isInconclusive ? 'text-amber-700' : 'text-agri-700'}>
+                  {displayDiseaseTitle}
+                </span>
               </h2>
 
-              {(crop?.scientificName || disease?.scientificName) && (
+              {!isInconclusive && (crop?.scientificName || disease?.scientificName) && (
                 <p className="text-xs italic text-gray-500 mb-4">
                   {crop?.scientificName} {disease?.scientificName && `• Pathogen: ${disease.scientificName}`}
                 </p>
@@ -440,24 +498,44 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
 
               {/* Metrics Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 my-4">
-                <div className="bg-agri-50/70 p-3 rounded-2xl border border-agri-100">
-                  <div className="text-[11px] text-gray-500 font-medium">Confidence</div>
-                  <div className="text-lg font-bold text-agri-900 flex items-center gap-2">
-                    {confidenceScore}%
-                  </div>
-                  <div className="w-full bg-gray-200 h-1.5 rounded-full mt-1.5 overflow-hidden">
-                    <div
-                      className="bg-agri-600 h-full rounded-full transition-all"
-                      style={{ width: `${confidenceScore}%` }}
-                    ></div>
-                  </div>
-                </div>
+                {isInconclusive ? (
+                  <>
+                    <div className="bg-amber-50/80 p-3 rounded-2xl border border-amber-200">
+                      <div className="text-[11px] text-amber-700 font-medium">Image Check</div>
+                      <div className="text-sm sm:text-base font-bold text-amber-900 mt-0.5">
+                        {language === 'te' ? 'పంట కాదు' : language === 'hi' ? 'फसल नहीं' : 'Invalid / Unclear'}
+                      </div>
+                      <div className="text-[10px] text-amber-600 mt-1">Retake Photo</div>
+                    </div>
 
-                <div className="bg-agri-50/70 p-3 rounded-2xl border border-agri-100">
-                  <div className="text-[11px] text-gray-500 font-medium">Severity</div>
-                  <div className="text-lg font-bold text-agri-900">{severityEstimate || 'Moderate'}</div>
-                  <div className="text-[10px] text-agri-600 mt-1">Canopy Assessment</div>
-                </div>
+                    <div className="bg-gray-50 p-3 rounded-2xl border border-gray-200">
+                      <div className="text-[11px] text-gray-500 font-medium">Severity</div>
+                      <div className="text-base sm:text-lg font-bold text-gray-600">N/A</div>
+                      <div className="text-[10px] text-gray-400 mt-1">Not Applicable</div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="bg-agri-50/70 p-3 rounded-2xl border border-agri-100">
+                      <div className="text-[11px] text-gray-500 font-medium">Confidence</div>
+                      <div className="text-lg font-bold text-agri-900 flex items-center gap-2">
+                        {confidenceScore}%
+                      </div>
+                      <div className="w-full bg-gray-200 h-1.5 rounded-full mt-1.5 overflow-hidden">
+                        <div
+                          className="bg-agri-600 h-full rounded-full transition-all"
+                          style={{ width: `${confidenceScore}%` }}
+                        ></div>
+                      </div>
+                    </div>
+
+                    <div className="bg-agri-50/70 p-3 rounded-2xl border border-agri-100">
+                      <div className="text-[11px] text-gray-500 font-medium">Severity</div>
+                      <div className="text-lg font-bold text-agri-900">{severityEstimate || 'Moderate'}</div>
+                      <div className="text-[10px] text-agri-600 mt-1">Canopy Assessment</div>
+                    </div>
+                  </>
+                )}
 
                 <div className="col-span-2 sm:col-span-1 bg-agri-50/70 p-3 rounded-2xl border border-agri-100">
                   <div className="text-[11px] text-gray-500 font-medium">Model / Provider</div>
@@ -511,7 +589,8 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
           </div>
         </div>
 
-        {/* 🌦️ 7-Day Weather & Climate Action Plan (High Priority) */}
+        {/* 🌦️ 7-Day Weather & Climate Action Plan (ONLY for valid crop scans) */}
+        {!isInconclusive && activeClimatePlan && (
         <div className="my-6 p-5 sm:p-6 bg-gradient-to-br from-blue-50/70 via-emerald-50/40 to-cream-50 border border-blue-200/80 rounded-3xl shadow-soft-sm">
           <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-blue-200/60">
             <div className="flex items-center gap-2.5">
@@ -616,7 +695,62 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
             </div>
           </div>
         </div>
+        )}
 
+        {/* Helpful guidance when image is not a valid crop/plant */}
+        {isInconclusive ? (
+          <div className="my-6 p-5 sm:p-6 bg-amber-50/80 border border-amber-200 rounded-3xl space-y-3">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <h3 className="text-sm sm:text-base font-bold text-amber-950">
+                  {language === 'te'
+                    ? 'దయచేసి స్పష్టమైన పంట ఆకు ఫోటోను అప్‌లోడ్ చేయండి'
+                    : language === 'hi'
+                    ? 'कृपया फसल की पत्ती की साफ तस्वीर अपलोड करें'
+                    : 'Please Upload a Clear Plant or Leaf Photo'}
+                </h3>
+                {cleanSymptoms.length > 0 && (
+                  <p className="text-xs text-amber-900 mt-1 leading-relaxed">
+                    {cleanSymptoms.join(' ')}
+                  </p>
+                )}
+              </div>
+            </div>
+            <ul className="space-y-1.5 pl-7 text-xs text-amber-900 list-disc">
+              <li>
+                {language === 'te'
+                  ? 'ఆకు, కాండం లేదా పండు దగ్గరగా స్పష్టంగా కనిపించేలా ఫోటో తీయండి.'
+                  : language === 'hi'
+                  ? 'पत्ती, तने या फल की नजदीकी और साफ फोटो लें।'
+                  : 'Capture a close-up photo of the affected leaf, stem, flower, or fruit.'}
+              </li>
+              <li>
+                {language === 'te'
+                  ? 'మంచి వెలుతురులో ఫోటో తీయండి; మనుషులు, రోడ్లు లేదా మసక ఫోటోలను నివారించండి.'
+                  : language === 'hi'
+                  ? 'अच्छी रोशनी में फोटो लें; लोग, सड़क या धुंधली तस्वीरों से बचें।'
+                  : 'Use natural daylight and avoid blurry images, roads, people, or background clutter.'}
+              </li>
+            </ul>
+            {onScanAnother && (
+              <div className="pt-1 pl-7">
+                <button
+                  type="button"
+                  onClick={onScanAnother}
+                  className="px-4 py-2 bg-agri-600 hover:bg-agri-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
+                >
+                  {language === 'te'
+                    ? 'మరొక పంట ఫోటోను స్కాన్ చేయండి'
+                    : language === 'hi'
+                    ? 'दूसरी फसल फोटो स्कैन करें'
+                    : 'Upload a Crop Photo'}
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+        <>
         {/* Symptoms & Causes Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6 border-b border-agri-100">
           <div>
@@ -627,7 +761,7 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
               </span>
             </h4>
             <ul className="space-y-2">
-              {visibleSymptoms.map((symptom, idx) => (
+              {cleanSymptoms.map((symptom, idx) => (
                 <li key={idx} className="flex items-start gap-2.5 text-xs text-gray-700 leading-relaxed">
                   <div className="w-1.5 h-1.5 rounded-full bg-agri-500 flex-shrink-0 mt-1.5"></div>
                   <span>{symptom}</span>
@@ -644,7 +778,7 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
               </span>
             </h4>
             <ul className="space-y-2">
-              {likelyCauses.map((cause, idx) => (
+              {cleanCauses.map((cause, idx) => (
                 <li key={idx} className="flex items-start gap-2.5 text-xs text-gray-700 leading-relaxed">
                   <div className="w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0 mt-1.5"></div>
                   <span>{cause}</span>
@@ -655,6 +789,7 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
         </div>
 
         {/* Tabbed Recommendations */}
+        {hasAnyRecommendations && (
         <div className="py-6 border-b border-agri-100">
           <h4 className="text-base font-bold text-agri-dark mb-4">
             {language === 'te' ? 'రైతుకు పూర్తి సలహాలు & సూచనలు' : language === 'hi' ? 'विस्तृत कृषि सिफारिशें' : t('scan.result.recommendations')}
@@ -698,7 +833,7 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
           <div className="bg-cream-50 p-4 rounded-2xl border border-cream-200">
             {activeTab === 'cultural' && (
               <ul className="space-y-2">
-                {(recommendations.cultural || []).map((rec, i) => (
+                {cleanCultural.map((rec, i) => (
                   <li key={i} className="text-xs text-agri-900 flex items-start gap-2">
                     <span className="font-bold text-agri-600">{i + 1}.</span>
                     <span>{rec}</span>
@@ -708,7 +843,7 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
             )}
             {activeTab === 'organic' && (
               <ul className="space-y-2">
-                {(recommendations.organic || []).map((rec, i) => (
+                {cleanOrganic.map((rec, i) => (
                   <li key={i} className="text-xs text-agri-900 flex items-start gap-2">
                     <span className="font-bold text-agri-600">{i + 1}.</span>
                     <span>{rec}</span>
@@ -718,7 +853,7 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
             )}
             {activeTab === 'preventive' && (
               <ul className="space-y-2">
-                {(recommendations.preventive || []).map((rec, i) => (
+                {cleanPreventive.map((rec, i) => (
                   <li key={i} className="text-xs text-agri-900 flex items-start gap-2">
                     <span className="font-bold text-agri-600">{i + 1}.</span>
                     <span>{rec}</span>
@@ -727,22 +862,24 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
               </ul>
             )}
 
-            {recommendations.cautiousChemicalNotes &&
-              recommendations.cautiousChemicalNotes.length > 0 && (
-                <div className="mt-4 pt-3 border-t border-cream-300/80 text-[11px] text-gray-600 bg-white/70 p-3 rounded-xl border border-cream-200">
-                  <span className="font-bold text-red-700 block mb-1">
-                    {language === 'te' ? 'రసాయన మందుల పట్ల జాగ్రత్తలు:' : language === 'hi' ? 'रासायनिक सुरक्षा चेतावनी:' : 'Cautious Chemical Management:'}
-                  </span>
-                  {recommendations.cautiousChemicalNotes.map((note, i) => (
-                    <p key={i}>{note}</p>
-                  ))}
-                </div>
-              )}
+            {cleanChemicalNotes.length > 0 && (
+              <div className="mt-4 pt-3 border-t border-cream-300/80 text-[11px] text-gray-600 bg-white/70 p-3 rounded-xl border border-cream-200">
+                <span className="font-bold text-red-700 block mb-1">
+                  {language === 'te' ? 'రసాయన మందుల పట్ల జాగ్రత్తలు:' : language === 'hi' ? 'रासायनिक सुरक्षा चेतावनी:' : 'Cautious Chemical Management:'}
+                </span>
+                {cleanChemicalNotes.map((note, i) => (
+                  <p key={i}>{note}</p>
+                ))}
+              </div>
+            )}
           </div>
         </div>
+        )}
+        </>
+        )}
 
         {/* Expert Escalation */}
-        {expertConsultationNote && (
+        {!isInconclusive && expertConsultationNote && (
           <div className="mt-4 p-4 bg-amber-50/70 border border-amber-100 rounded-2xl">
             <div className="flex items-center gap-2 text-xs font-bold text-amber-900 mb-1">
               <AlertTriangle className="w-4 h-4 text-amber-600" />

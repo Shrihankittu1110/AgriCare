@@ -43,13 +43,19 @@ export const extractScanSnapshot = (scan) => ({
 export const translateScanData = async (sourceSnapshot, weatherContext, targetLanguage = 'en') => {
   const lang = ['en', 'te', 'hi'].includes(targetLanguage) ? targetLanguage : 'en';
 
-  const climateActionPlan = generateClimateActionPlan({
-    cropName: sourceSnapshot.crop?.name || 'Crop',
-    diseaseName: sourceSnapshot.disease?.name || 'Foliar Condition',
-    currentWeather: weatherContext || {},
-    forecastDays: [{ precipitationProbability: weatherContext?.rainfallProbability || 40 }],
-    targetLanguage: lang,
-  });
+  const isInconclusive =
+    sourceSnapshot.healthStatus === 'Inconclusive' ||
+    /inconclusive|నిర్ధారణ కాలేదు|अस्पष्ट/i.test(sourceSnapshot.healthStatus || '');
+
+  const climateActionPlan = isInconclusive
+    ? {}
+    : generateClimateActionPlan({
+        cropName: sourceSnapshot.crop?.name || 'Crop',
+        diseaseName: sourceSnapshot.disease?.name || 'Foliar Condition',
+        currentWeather: weatherContext || {},
+        forecastDays: [{ precipitationProbability: weatherContext?.rainfallProbability || 40 }],
+        targetLanguage: lang,
+      });
 
   if ((!config.aiProviderApiKey && !isOpenRouterConfigured()) || config.cropDetectionProvider === 'demo') {
     return {
