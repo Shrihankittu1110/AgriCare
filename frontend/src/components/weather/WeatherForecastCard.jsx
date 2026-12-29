@@ -28,7 +28,7 @@ export const WeatherForecastCard = ({ forecast = [] }) => {
     <div className="bg-white rounded-3xl p-6 border border-agri-100 shadow-card">
       <h3 className="text-base sm:text-lg font-bold text-agri-dark mb-4 flex items-center justify-between">
         <span>{t('weather.forecast')}</span>
-        <span className="text-xs font-normal text-gray-500">7-Day Outlook</span>
+        <span className="text-xs font-normal text-gray-500">{forecast.length}-Day Outlook</span>
       </h3>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">

@@ -228,8 +228,10 @@ export const WeatherPage = () => {
 
               <div className="bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/10 text-center">
                 <Sun className="w-6 h-6 text-amber-300 mx-auto mb-2" />
-                <div className="text-xs text-cream-200/80">Weather Code</div>
-                <div className="text-lg sm:text-xl font-bold mt-1">WMO #{weather.current.weatherCode}</div>
+                <div className="text-xs text-cream-200/80">Rain Chance Today</div>
+                <div className="text-lg sm:text-xl font-bold mt-1">
+                  {weather.forecast?.[0]?.precipitationProbability ?? 0}%
+                </div>
               </div>
             </div>
           </div>

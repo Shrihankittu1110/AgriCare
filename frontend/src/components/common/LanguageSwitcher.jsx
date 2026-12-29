@@ -16,7 +16,8 @@ export const LanguageSwitcher = ({ className = '' }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
 
-  const currentLang = languages.find((l) => l.code === i18n.language) || languages[0];
+  const activeLangCode = (i18n.language || 'en').split('-')[0];
+  const currentLang = languages.find((l) => l.code === activeLangCode) || languages[0];
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -66,14 +67,14 @@ export const LanguageSwitcher = ({ className = '' }) => {
               key={lang.code}
               onClick={() => handleSelectLanguage(lang.code)}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 text-sm text-left transition-colors hover:bg-agri-50 ${
-                i18n.language === lang.code ? 'font-semibold text-agri-800 bg-agri-50/60' : 'text-gray-700'
+                activeLangCode === lang.code ? 'font-semibold text-agri-800 bg-agri-50/60' : 'text-gray-700'
               }`}
             >
               <div>
                 <span className="block">{lang.native}</span>
                 <span className="text-xs text-gray-400">{lang.label}</span>
               </div>
-              {i18n.language === lang.code && <Check className="w-4 h-4 text-agri-600" />}
+              {activeLangCode === lang.code && <Check className="w-4 h-4 text-agri-600" />}
             </button>
           ))}
         </div>

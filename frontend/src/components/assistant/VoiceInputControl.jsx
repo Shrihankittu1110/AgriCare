@@ -82,6 +82,13 @@ export const VoiceInputControl = ({ onTranscriptReady, currentText = '', onTextC
             </button>
           </div>
         )}
+
+        {error && !isListening && (
+          <div className="absolute bottom-12 right-0 bg-red-50 border border-red-200 text-red-800 text-[11px] px-3 py-2 rounded-xl shadow-md flex items-center gap-1.5 whitespace-nowrap z-30">
+            <AlertCircle className="w-3.5 h-3.5 text-red-600 flex-shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
       </div>
 
       <PermissionModal
