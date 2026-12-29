@@ -54,6 +54,9 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
 
   const {
     crop,
+    cropKey,
+    datasetMatch,
+    waterProfile,
     disease,
     healthStatus,
     confidenceScore = 85,
@@ -71,10 +74,26 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
     language = 'en',
   } = currentScan;
 
+  const SUPPORTED_CROP_LABELS = [
+    language === 'te' ? 'పత్తి (Cotton)' : language === 'hi' ? 'कपास (Cotton)' : 'Cotton',
+    language === 'te' ? 'వరి (Paddy)' : language === 'hi' ? 'धान (Paddy)' : 'Paddy (Rice)',
+    language === 'te' ? 'టమాటా (Tomato)' : language === 'hi' ? 'टमाटर (Tomato)' : 'Tomato',
+    language === 'te' ? 'మిరప (Chilli)' : language === 'hi' ? 'मिर्च (Chilli)' : 'Chilli',
+    language === 'te' ? 'మొక్కజొన్న (Maize)' : language === 'hi' ? 'मक्का (Maize)' : 'Maize (Corn)',
+    language === 'te' ? 'చెరకు (Sugarcane)' : language === 'hi' ? 'गन्ना (Sugarcane)' : 'Sugarcane',
+  ];
+
+  const isUnsupportedCrop =
+    healthStatus === 'Unsupported Crop' ||
+    /unsupported crop|మద్దతు లేదు|असमर्थित/i.test(healthStatus || '');
+
   const isInconclusive =
-    healthStatus === 'Inconclusive' ||
-    /inconclusive|నిర్ధారణ కాలేదు|अस्पष्ट|अनिर्धारित/i.test(healthStatus || '') ||
-    /^(inconclusive|no crop detected|not a crop)/i.test(crop?.name || '');
+    !isUnsupportedCrop &&
+    (healthStatus === 'Inconclusive' ||
+      /inconclusive|నిర్ధారణ కాలేదు|अस्पष्ट|अनिर्धारित/i.test(healthStatus || '') ||
+      /^(inconclusive|no crop detected|not a crop)/i.test(crop?.name || ''));
+
+  const isNonDiagnostic = isInconclusive || isUnsupportedCrop;
 
   const isPlaceholder = (val) => {
     const s = (val || '').trim().toLowerCase();
@@ -90,8 +109,10 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
   const hasAnyRecommendations =
     cleanCultural.length > 0 || cleanOrganic.length > 0 || cleanPreventive.length > 0 || cleanChemicalNotes.length > 0;
 
-  // Display title — NEVER show "/ Healthy Crop" for an inconclusive / non-crop photo
-  const displayCropTitle = isInconclusive
+  // Display title — NEVER show "/ Healthy Crop" for an inconclusive or unsupported crop photo
+  const displayCropTitle = isUnsupportedCrop
+    ? crop?.name || (language === 'te' ? 'మద్దతు లేని పంట' : language === 'hi' ? 'असमर्थित फसल' : 'Other Crop')
+    : isInconclusive
     ? language === 'te'
       ? 'పంట గుర్తించబడలేదు'
       : language === 'hi'
@@ -99,7 +120,13 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
       : 'No Crop Detected'
     : crop?.name || 'Crop Leaf';
 
-  const displayDiseaseTitle = isInconclusive
+  const displayDiseaseTitle = isUnsupportedCrop
+    ? language === 'te'
+      ? 'ప్రస్తుతం మద్దతు లేదు'
+      : language === 'hi'
+      ? 'अभी समर्थित नहीं है'
+      : 'Not Supported Yet'
+    : isInconclusive
     ? language === 'te'
       ? 'ఇది పంట ఫోటో కాదు'
       : language === 'hi'
@@ -107,8 +134,8 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
       : 'Not a Crop Image'
     : disease?.name || 'Observation';
 
-  // Fallback climate action plan ONLY for valid crop scans (never for inconclusive / wrong images)
-  const activeClimatePlan = isInconclusive
+  // Fallback climate action plan ONLY for valid supported crop scans
+  const activeClimatePlan = isNonDiagnostic
     ? null
     : climateActionPlan?.climateSummary
     ? climateActionPlan
@@ -170,6 +197,12 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
           bg: 'bg-orange-100 text-orange-800 border-orange-300',
           icon: <Bug className="w-4 h-4 text-orange-600" />,
           label: language === 'te' ? 'పురుగుల నష్టం' : language === 'hi' ? 'कीट प्रकोप' : 'Pest Infestation',
+        };
+      case 'Unsupported Crop':
+        return {
+          bg: 'bg-amber-100 text-amber-900 border-amber-300',
+          icon: <AlertTriangle className="w-4 h-4 text-amber-600" />,
+          label: language === 'te' ? 'మద్దతు లేని పంట' : language === 'hi' ? 'असमर्थित फसल' : 'Unsupported Crop',
         };
       default:
         return {
@@ -237,6 +270,18 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
 
     const currentLang = currentScan.language || i18n.language || 'en';
     let script = '';
+
+    if (isUnsupportedCrop) {
+      if (currentLang === 'te') {
+        script = `నేను ప్రస్తుతం కేవలం 6 పంటలకు మాత్రమే వ్యాధి నిర్ధారణ చేయగలను: పత్తి, వరి, టమాటా, మిరప, మొక్కజొన్న మరియు చెరకు. ${displayCropTitle} పంటకు నేను అంచనా వేయలేను.`;
+      } else if (currentLang === 'hi') {
+        script = `मैं अभी केवल 6 फसलों की ही जांच कर सकता हूँ: कपास, धान, टमाटर, मिर्च, मक्का और गन्ना। मैं ${displayCropTitle} के लिए भविष्यवाणी नहीं कर सकता।`;
+      } else {
+        script = `AgriCare AI currently supports only 6 crops: Cotton, Paddy, Tomato, Chilli, Maize, and Sugarcane. I cannot predict diseases for ${displayCropTitle} yet.`;
+      }
+      speak(script, currentLang, currentScan._id);
+      return;
+    }
 
     if (isInconclusive) {
       if (currentLang === 'te') {
@@ -483,29 +528,62 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
                 )}
               </div>
 
-              <h2 className={`text-2xl sm:text-3xl font-extrabold tracking-tight mb-1 ${isInconclusive ? 'text-amber-900' : 'text-agri-dark'}`}>
+              <h2 className={`text-2xl sm:text-3xl font-extrabold tracking-tight mb-1 ${isNonDiagnostic ? 'text-amber-900' : 'text-agri-dark'}`}>
                 {displayCropTitle} —{' '}
-                <span className={isInconclusive ? 'text-amber-700' : 'text-agri-700'}>
+                <span className={isNonDiagnostic ? 'text-amber-700' : 'text-agri-700'}>
                   {displayDiseaseTitle}
                 </span>
               </h2>
 
-              {!isInconclusive && (crop?.scientificName || disease?.scientificName) && (
-                <p className="text-xs italic text-gray-500 mb-4">
+              {!isNonDiagnostic && (crop?.scientificName || disease?.scientificName) && (
+                <p className="text-xs italic text-gray-500 mb-2">
                   {crop?.scientificName} {disease?.scientificName && `• Pathogen: ${disease.scientificName}`}
                 </p>
               )}
 
+              {/* Dataset Match vs New AI Prediction Badge */}
+              {!isNonDiagnostic && datasetMatch?.label && (
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                      datasetMatch.matched
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                        : 'bg-blue-50 text-blue-800 border-blue-200'
+                    }`}
+                  >
+                    <span>{datasetMatch.matched ? '✓' : '✦'}</span>
+                    <span>{datasetMatch.label}</span>
+                  </span>
+                  {datasetMatch.matched && datasetMatch.sourceRef && (
+                    <span className="text-[10px] text-gray-500 font-medium">
+                      {datasetMatch.sourceRef}
+                    </span>
+                  )}
+                </div>
+              )}
+
               {/* Metrics Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 my-4">
-                {isInconclusive ? (
+                {isNonDiagnostic ? (
                   <>
                     <div className="bg-amber-50/80 p-3 rounded-2xl border border-amber-200">
                       <div className="text-[11px] text-amber-700 font-medium">Image Check</div>
                       <div className="text-sm sm:text-base font-bold text-amber-900 mt-0.5">
-                        {language === 'te' ? 'పంట కాదు' : language === 'hi' ? 'फसल नहीं' : 'Invalid / Unclear'}
+                        {isUnsupportedCrop
+                          ? language === 'te'
+                            ? 'మద్దతు లేదు'
+                            : language === 'hi'
+                            ? 'असमर्थित फसल'
+                            : 'Unsupported Crop'
+                          : language === 'te'
+                          ? 'పంట కాదు'
+                          : language === 'hi'
+                          ? 'फसल नहीं'
+                          : 'Invalid / Unclear'}
                       </div>
-                      <div className="text-[10px] text-amber-600 mt-1">Retake Photo</div>
+                      <div className="text-[10px] text-amber-600 mt-1">
+                        {isUnsupportedCrop ? 'Only 6 crops supported' : 'Retake Photo'}
+                      </div>
                     </div>
 
                     <div className="bg-gray-50 p-3 rounded-2xl border border-gray-200">
@@ -589,10 +667,10 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
           </div>
         </div>
 
-        {/* 🌦️ 7-Day Weather & Climate Action Plan (ONLY for valid crop scans) */}
-        {!isInconclusive && activeClimatePlan && (
+        {/* 🌦️ 7-Day Weather & Climate Action Plan (ONLY for valid supported crop scans) */}
+        {!isNonDiagnostic && activeClimatePlan && (
         <div className="my-6 p-5 sm:p-6 bg-gradient-to-br from-blue-50/70 via-emerald-50/40 to-cream-50 border border-blue-200/80 rounded-3xl shadow-soft-sm">
-          <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-blue-200/60">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-blue-200/60">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
                 <CloudSun className="w-5 h-5" />
@@ -610,17 +688,31 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
                     ? 'వాతావరణ మార్పులను బట్టి రైతు చేయవలసిన రక్షణ చర్యలు'
                     : language === 'hi'
                     ? 'मौसम के अनुसार फसल सुरक्षा, प्राकृतिक नुस्खे और छिड़काव सलाह'
-                    : 'Agronomic impact forecast: Natural bio-control recipes, pesticide timing & irrigation adjustments'}
+                    : 'Crop-specific water demand, organic bio-control recipes, pesticide timing & irrigation advice'}
                 </p>
               </div>
             </div>
-            {weatherContext?.temperature && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-blue-200 text-blue-900 rounded-full text-xs font-bold shadow-xs">
-                <span>{weatherContext.temperature}°C</span>
-                <span>•</span>
-                <span>{weatherContext.humidity}% Humidity</span>
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {(activeClimatePlan.waterLevel || waterProfile?.level) && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-cyan-50 border border-cyan-200 text-cyan-900 rounded-full text-xs font-bold shadow-xs">
+                  <Droplets className="w-3.5 h-3.5 text-cyan-600" />
+                  <span>
+                    {language === 'te' ? 'నీరు: ' : language === 'hi' ? 'पानी: ' : 'Water: '}
+                    {activeClimatePlan.waterLevel || waterProfile?.level}
+                    {(activeClimatePlan.waterNeedMm || waterProfile?.needMm)
+                      ? ` (${activeClimatePlan.waterNeedMm || waterProfile?.needMm})`
+                      : ''}
+                  </span>
+                </span>
+              )}
+              {weatherContext?.temperature && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-blue-200 text-blue-900 rounded-full text-xs font-bold shadow-xs">
+                  <span>{weatherContext.temperature}°C</span>
+                  <span>•</span>
+                  <span>{weatherContext.humidity}% Humidity</span>
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -697,14 +789,20 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
         </div>
         )}
 
-        {/* Helpful guidance when image is not a valid crop/plant */}
-        {isInconclusive ? (
+        {/* Helpful guidance when image is an Unsupported Crop OR not a crop/plant */}
+        {isNonDiagnostic ? (
           <div className="my-6 p-5 sm:p-6 bg-amber-50/80 border border-amber-200 rounded-3xl space-y-3">
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
               <div>
                 <h3 className="text-sm sm:text-base font-bold text-amber-950">
-                  {language === 'te'
+                  {isUnsupportedCrop
+                    ? language === 'te'
+                      ? `నేను "${displayCropTitle}" పంటకు అంచనా వేయలేను`
+                      : language === 'hi'
+                      ? `मैं "${displayCropTitle}" के लिए भविष्यवाणी नहीं कर सकता`
+                      : `I Can't Predict for "${displayCropTitle}" Yet`
+                    : language === 'te'
                     ? 'దయచేసి స్పష్టమైన పంట ఆకు ఫోటోను అప్‌లోడ్ చేయండి'
                     : language === 'hi'
                     ? 'कृपया फसल की पत्ती की साफ तस्वीर अपलोड करें'
@@ -717,22 +815,46 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
                 )}
               </div>
             </div>
-            <ul className="space-y-1.5 pl-7 text-xs text-amber-900 list-disc">
-              <li>
-                {language === 'te'
-                  ? 'ఆకు, కాండం లేదా పండు దగ్గరగా స్పష్టంగా కనిపించేలా ఫోటో తీయండి.'
-                  : language === 'hi'
-                  ? 'पत्ती, तने या फल की नजदीकी और साफ फोटो लें।'
-                  : 'Capture a close-up photo of the affected leaf, stem, flower, or fruit.'}
-              </li>
-              <li>
-                {language === 'te'
-                  ? 'మంచి వెలుతురులో ఫోటో తీయండి; మనుషులు, రోడ్లు లేదా మసక ఫోటోలను నివారించండి.'
-                  : language === 'hi'
-                  ? 'अच्छी रोशनी में फोटो लें; लोग, सड़क या धुंधली तस्वीरों से बचें।'
-                  : 'Use natural daylight and avoid blurry images, roads, people, or background clutter.'}
-              </li>
-            </ul>
+
+            {isUnsupportedCrop ? (
+              <div className="pl-7 space-y-2">
+                <div className="text-xs font-semibold text-amber-950">
+                  {language === 'te'
+                    ? 'ప్రస్తుతం మద్దతు ఉన్న 6 పంటలు:'
+                    : language === 'hi'
+                    ? 'अभी समर्थित 6 फसलें:'
+                    : 'Currently I can only predict for these 6 crops:'}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {SUPPORTED_CROP_LABELS.map((label) => (
+                    <span
+                      key={label}
+                      className="px-3 py-1 rounded-full bg-white border border-amber-300 text-agri-900 text-xs font-bold shadow-2xs"
+                    >
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <ul className="space-y-1.5 pl-7 text-xs text-amber-900 list-disc">
+                <li>
+                  {language === 'te'
+                    ? 'ఆకు, కాండం లేదా పండు దగ్గరగా స్పష్టంగా కనిపించేలా ఫోటో తీయండి.'
+                    : language === 'hi'
+                    ? 'पत्ती, तने या फल की नजदीकी और साफ फोटो लें।'
+                    : 'Capture a close-up photo of the affected leaf, stem, flower, or fruit.'}
+                </li>
+                <li>
+                  {language === 'te'
+                    ? 'మంచి వెలుతురులో ఫోటో తీయండి; మనుషులు, రోడ్లు లేదా మసక ఫోటోలను నివారించండి.'
+                    : language === 'hi'
+                    ? 'अच्छी रोशनी में फोटो लें; लोग, सड़क या धुंधली तस्वीरों से बचें।'
+                    : 'Use natural daylight and avoid blurry images, roads, people, or background clutter.'}
+                </li>
+              </ul>
+            )}
+
             {onScanAnother && (
               <div className="pt-1 pl-7">
                 <button
@@ -740,7 +862,13 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
                   onClick={onScanAnother}
                   className="px-4 py-2 bg-agri-600 hover:bg-agri-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
                 >
-                  {language === 'te'
+                  {isUnsupportedCrop
+                    ? language === 'te'
+                      ? 'ఈ 6 పంటలలో ఒక ఫోటో అప్‌లోడ్ చేయండి'
+                      : language === 'hi'
+                      ? 'इन 6 फसलों में से कोई फोटो अपलोड करें'
+                      : 'Upload One of the 6 Crops'
+                    : language === 'te'
                     ? 'మరొక పంట ఫోటోను స్కాన్ చేయండి'
                     : language === 'hi'
                     ? 'दूसरी फसल फोटो स्कैन करें'
@@ -879,7 +1007,7 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
         )}
 
         {/* Expert Escalation */}
-        {!isInconclusive && expertConsultationNote && (
+        {!isNonDiagnostic && expertConsultationNote && (
           <div className="mt-4 p-4 bg-amber-50/70 border border-amber-100 rounded-2xl">
             <div className="flex items-center gap-2 text-xs font-bold text-amber-900 mb-1">
               <AlertTriangle className="w-4 h-4 text-amber-600" />

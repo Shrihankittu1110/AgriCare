@@ -33,6 +33,22 @@ const cropScanSchema = new mongoose.Schema(
       scientificName: { type: String, default: '' },
       confidence: { type: Number, default: 0 },
     },
+    cropKey: {
+      type: String,
+      default: '',
+    },
+    datasetMatch: {
+      matched: { type: Boolean, default: false },
+      recordId: { type: String, default: '' },
+      recentYears: { type: [String], default: [] },
+      sourceRef: { type: String, default: '' },
+      label: { type: String, default: '' },
+    },
+    waterProfile: {
+      level: { type: String, default: '' },
+      needMm: { type: String, default: '' },
+      method: { type: String, default: '' },
+    },
     disease: {
       name: { type: String, required: true },
       scientificName: { type: String, default: '' },
@@ -74,6 +90,8 @@ const cropScanSchema = new mongoose.Schema(
       weatherAssessment: { type: String, default: '' },
     },
     climateActionPlan: {
+      waterLevel: { type: String, default: '' },
+      waterNeedMm: { type: String, default: '' },
       climateSummary: { type: String, default: '' },
       predictedImpact: { type: String, default: '' },
       immediateNaturalAction: { type: String, default: '' },

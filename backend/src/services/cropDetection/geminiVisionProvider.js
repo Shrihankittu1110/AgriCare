@@ -7,6 +7,7 @@ const VALID_HEALTH_STATUSES = [
   'Pest Damage',
   'Nutrient Deficiency',
   'Inconclusive',
+  'Unsupported Crop',
 ];
 
 const VALID_SEVERITIES = ['None', 'Low', 'Moderate', 'High', 'Severe', 'Inconclusive'];
@@ -38,9 +39,15 @@ export const normalizeDiagnosis = (raw, modelName, providerName = 'Google Gemini
     : 'Inconclusive';
 
   const isInconclusive = healthStatus === 'Inconclusive';
+  const isUnsupported = healthStatus === 'Unsupported Crop';
+  const isNonDiagnostic = isInconclusive || isUnsupported;
 
-  let cropName = raw?.crop?.name?.trim() || (isInconclusive ? 'No Crop Detected' : 'Unidentified Plant');
-  let diseaseName = raw?.disease?.name?.trim() || (isInconclusive ? 'Not Applicable' : 'Inconclusive Observation');
+  let cropName =
+    raw?.crop?.name?.trim() ||
+    (isInconclusive ? 'No Crop Detected' : isUnsupported ? 'Unsupported Crop' : 'Unidentified Plant');
+  let diseaseName =
+    raw?.disease?.name?.trim() ||
+    (isUnsupported ? 'Unsupported Crop' : isInconclusive ? 'Not a Crop Image' : 'Inconclusive Observation');
 
   if (isInconclusive) {
     if (isPlaceholderText(cropName) || /^(inconclusive|unidentified|unknown|not applicable)/i.test(cropName)) {
@@ -50,9 +57,11 @@ export const normalizeDiagnosis = (raw, modelName, providerName = 'Google Gemini
     if (isPlaceholderText(diseaseName) || /healthy|none\s*\/|no disease/i.test(diseaseName)) {
       diseaseName = 'Not a Crop Image';
     }
+  } else if (isUnsupported) {
+    diseaseName = 'Unsupported Crop';
   }
 
-  const severityEstimate = isInconclusive
+  const severityEstimate = isNonDiagnostic
     ? 'Inconclusive'
     : VALID_SEVERITIES.includes(raw?.severityEstimate)
     ? raw.severityEstimate
@@ -60,8 +69,8 @@ export const normalizeDiagnosis = (raw, modelName, providerName = 'Google Gemini
     ? 'None'
     : 'Inconclusive';
 
-  const visibleSymptoms = isInconclusive ? toCleanList(raw?.visibleSymptoms) : toStringArray(raw?.visibleSymptoms);
-  const likelyCauses = isInconclusive ? toCleanList(raw?.likelyCauses) : toStringArray(raw?.likelyCauses);
+  const visibleSymptoms = isNonDiagnostic ? toCleanList(raw?.visibleSymptoms) : toStringArray(raw?.visibleSymptoms);
+  const likelyCauses = isNonDiagnostic ? [] : toCleanList(raw?.likelyCauses);
 
   return {
     crop: {
@@ -71,15 +80,15 @@ export const normalizeDiagnosis = (raw, modelName, providerName = 'Google Gemini
     },
     disease: {
       name: diseaseName,
-      scientificName: isInconclusive ? '' : raw?.disease?.scientificName?.trim() || '',
-      confidence: isInconclusive ? 0 : clampScore(raw?.disease?.confidence, clampScore(raw?.confidenceScore, 65)),
+      scientificName: isNonDiagnostic ? '' : raw?.disease?.scientificName?.trim() || '',
+      confidence: isNonDiagnostic ? 0 : clampScore(raw?.disease?.confidence, clampScore(raw?.confidenceScore, 65)),
     },
     healthStatus,
     confidenceScore: clampScore(raw?.confidenceScore, 70),
     severityEstimate,
     visibleSymptoms,
     likelyCauses,
-    recommendations: isInconclusive
+    recommendations: isNonDiagnostic
       ? { cultural: [], organic: [], preventive: [], cautiousChemicalNotes: [] }
       : {
           cultural: toCleanList(raw?.recommendations?.cultural),
@@ -90,6 +99,8 @@ export const normalizeDiagnosis = (raw, modelName, providerName = 'Google Gemini
     expertConsultationNote:
       typeof raw?.expertConsultationNote === 'string' && raw.expertConsultationNote.trim()
         ? raw.expertConsultationNote.trim()
+        : isUnsupported
+        ? 'AgriCare AI currently supports only 6 crops: Cotton, Paddy (Rice), Tomato, Chilli, Maize (Corn), and Sugarcane.'
         : isInconclusive
         ? 'Please upload a clear, close-up photograph of a crop leaf, stem, or fruit for analysis.'
         : 'Consult your local Krishi Vigyan Kendra (KVK) or agricultural extension officer if symptoms spread rapidly.',
@@ -114,24 +125,27 @@ export const buildCropDiagnosticPrompt = (targetLanguage = 'en') => {
       ? 'Hindi (हिन्दी)'
       : 'English';
 
-  return `You are a senior agricultural botanist and plant pathologist.
+  return `You are a senior agricultural botanist and plant pathologist specializing in 6 Indian crops ONLY:
+SUPPORTED CROPS: Cotton, Paddy (Rice), Tomato, Chilli, Maize (Corn), and Sugarcane.
+
 Carefully inspect this image in two steps:
-1. IDENTIFY THE EXACT PLANT/CROP FIRST by looking at leaf shape, venation (parallel monocot veins like maize/rice/sugarcane/wheat vs netted dicot veins like tomato/cotton/chilli/mango/rose), margins, stem, fruit, flower, boll, or canopy structure. Do NOT guess Tomato unless it clearly shows tomato foliage/fruit.
-2. DIAGNOSE THE ACTUAL CONDITION visible in the image:
-   - "Pest Damage": chewed holes, ragged leaf edges, window-pane feeding, frass, caterpillars, aphids, whiteflies, thrips, mites, leaf mines, or stem borers (e.g., Fall Armyworm on Maize).
-   - "Suspected Disease": distinct fungal/bacterial/viral signs (concentric spots, powdery/downy mold, rust pustules, water-soaked blight, leaf curl/mosaic/vein thickening, rot).
+1. IDENTIFY THE EXACT PLANT/CROP FIRST by checking leaf shape, venation (parallel monocot veins like Paddy/Maize/Sugarcane vs netted dicot veins like Cotton/Tomato/Chilli), margins, stem, fruit, flower, boll, or canopy structure.
+   - If the image is NOT a plant/crop (e.g. people, road, building, animal, food, blurry/dark), set healthStatus = "Inconclusive", crop.name = "No Crop Detected", disease.name = "Not a Crop Image", severityEstimate = "Inconclusive", and empty arrays [] for recommendations/likelyCauses.
+   - If the image IS a plant/crop, BUT is NOT one of the 6 supported crops (for example: Cabbage, Potato, Wheat, Mango, Banana, Rose, Groundnut, Onion, Brinjal, Okra, etc.), set healthStatus = "Unsupported Crop", crop.name = the EXACT detected plant name (e.g. "Cabbage"), disease.name = "Unsupported Crop", severityEstimate = "Inconclusive", and empty arrays [] for recommendations/likelyCauses. Do NOT diagnose it and do NOT pretend it is one of the 6 crops.
+2. ONLY IF the crop IS one of Cotton, Paddy (Rice), Tomato, Chilli, Maize (Corn), or Sugarcane, diagnose the actual condition:
+   - "Pest Damage": chewed holes, ragged leaf edges, window-pane feeding, frass, caterpillars, pink bollworm, fall armyworm, stem borer, BPH, thrips, mites, whiteflies, aphids, pyrilla.
+   - "Suspected Disease": distinct fungal/bacterial/viral signs (blight, blast, leaf spot, red rot, smut, pokkah boeng, anthracnose, leaf curl, wilt, powdery mildew, boll rot).
    - "Nutrient Deficiency": interveinal/uniform yellowing, purpling, scorched margins without pathogen lesions.
-   - "Healthy": normal vibrant tissue or normal mature harvest stage (e.g., opened cotton bolls).
-   - "Inconclusive": blurry, too dark, too distant, or NOT a plant/crop. If healthStatus is "Inconclusive", set crop.name to "No Crop Detected", disease.name to "Not a Crop Image" (NEVER "None / Healthy Crop"), severityEstimate to "Inconclusive", and return empty arrays [] for all recommendation fields and likelyCauses. Briefly state what is actually visible in visibleSymptoms.
+   - "Healthy": normal vibrant tissue or normal mature harvest stage (e.g. opened cotton bolls).
 
 Be concise and accurate (2-3 crisp bullet points per list).
 Write all explanations in ${langLabel}. Keep healthStatus and severityEstimate strictly in the allowed English enum values below. Keep scientific names and dosage units (ml/L, g/L) recognizable.
 
 Return ONLY valid JSON:
 {
-  "crop": { "name": "Exact common plant/crop name or 'No Crop Detected'", "scientificName": "Latin binomial or empty string", "confidence": 0-100 },
-  "disease": { "name": "Specific disease/pest/deficiency, 'None / Healthy Crop' (ONLY if Healthy), or 'Not a Crop Image' (if Inconclusive)", "scientificName": "Pathogen or pest Latin name or empty string", "confidence": 0-100 },
-  "healthStatus": "Healthy" | "Suspected Disease" | "Pest Damage" | "Nutrient Deficiency" | "Inconclusive",
+  "crop": { "name": "Cotton | Paddy | Tomato | Chilli | Maize | Sugarcane | exact other plant name | 'No Crop Detected'", "scientificName": "Latin binomial or empty string", "confidence": 0-100 },
+  "disease": { "name": "Specific disease/pest/deficiency, 'None / Healthy Crop' (ONLY if Healthy), 'Not a Crop Image' (if Inconclusive), or 'Unsupported Crop'", "scientificName": "Pathogen or pest Latin name or empty string", "confidence": 0-100 },
+  "healthStatus": "Healthy" | "Suspected Disease" | "Pest Damage" | "Nutrient Deficiency" | "Inconclusive" | "Unsupported Crop",
   "confidenceScore": 0-100,
   "severityEstimate": "None" | "Low" | "Moderate" | "High" | "Severe" | "Inconclusive",
   "visibleSymptoms": ["specific symptom seen in this photo"],

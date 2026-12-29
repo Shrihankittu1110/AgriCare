@@ -58,6 +58,9 @@ export const analyzeScan = async (req, res, next) => {
 
     const initialSnapshot = extractScanSnapshot({
       crop: diagnostic.crop,
+      cropKey: diagnostic.cropKey || '',
+      datasetMatch: diagnostic.datasetMatch || { matched: false },
+      waterProfile: diagnostic.waterProfile || {},
       disease: diagnostic.disease,
       healthStatus: diagnostic.healthStatus,
       severityEstimate: diagnostic.severityEstimate,
@@ -78,6 +81,9 @@ export const analyzeScan = async (req, res, next) => {
       originalFilename: req.file.originalname,
       fileSize: req.file.size,
       crop: diagnostic.crop,
+      cropKey: diagnostic.cropKey || '',
+      datasetMatch: diagnostic.datasetMatch || { matched: false },
+      waterProfile: diagnostic.waterProfile || {},
       disease: diagnostic.disease,
       healthStatus: diagnostic.healthStatus,
       confidenceScore: diagnostic.confidenceScore,
@@ -272,7 +278,7 @@ export const translateScan = async (req, res, next) => {
 
     // 2. Translate from canonical source snapshot (prefer English if available)
     const sourceSnapshot = existingCache.en || existingCache[currentLang];
-    const result = await translateScanData(sourceSnapshot, scan.weatherContext || {}, targetLanguage);
+    const result = await translateScanData(sourceSnapshot, scan.weatherContext || {}, targetLanguage, scan.cropKey);
 
     if (result.translated) {
       existingCache[targetLanguage] = extractScanSnapshot(result);

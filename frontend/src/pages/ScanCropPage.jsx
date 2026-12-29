@@ -135,6 +135,23 @@ export const ScanCropPage = () => {
         <p className="text-xs sm:text-sm text-gray-500">
           {t('scan.subtitle')}
         </p>
+
+        {/* Supported 6 Crops Strip */}
+        <div className="pt-2 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            {['Cotton', 'Paddy (Rice)', 'Tomato', 'Chilli', 'Maize (Corn)', 'Sugarcane'].map((name) => (
+              <span
+                key={name}
+                className="px-2.5 py-1 rounded-full bg-white border border-agri-200 text-agri-800 text-[11px] font-bold shadow-2xs"
+              >
+                {name}
+              </span>
+            ))}
+          </div>
+          <p className="text-[11px] text-gray-400">
+            Focused on these 6 crops with a 3-year disease &amp; pest dataset (2024–2026) + live AI for new diseases
+          </p>
+        </div>
       </div>
 
       {analyzedScan ? (

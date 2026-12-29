@@ -40,17 +40,26 @@ export const extractScanSnapshot = (scan) => ({
   disclaimer: scan.disclaimer || '',
 });
 
-export const translateScanData = async (sourceSnapshot, weatherContext, targetLanguage = 'en') => {
+export const translateScanData = async (
+  sourceSnapshot,
+  weatherContext,
+  targetLanguage = 'en',
+  cropKey = null
+) => {
   const lang = ['en', 'te', 'hi'].includes(targetLanguage) ? targetLanguage : 'en';
 
-  const isInconclusive =
+  const isNonDiagnostic =
     sourceSnapshot.healthStatus === 'Inconclusive' ||
-    /inconclusive|నిర్ధారణ కాలేదు|अस्पष्ट/i.test(sourceSnapshot.healthStatus || '');
+    sourceSnapshot.healthStatus === 'Unsupported Crop' ||
+    /inconclusive|unsupported crop|నిర్ధారణ కాలేదు|अस्पष्ट|మద్దతు లేదు|असमर्थित/i.test(
+      sourceSnapshot.healthStatus || ''
+    );
 
-  const climateActionPlan = isInconclusive
+  const climateActionPlan = isNonDiagnostic
     ? {}
     : generateClimateActionPlan({
         cropName: sourceSnapshot.crop?.name || 'Crop',
+        cropKey,
         diseaseName: sourceSnapshot.disease?.name || 'Foliar Condition',
         currentWeather: weatherContext || {},
         forecastDays: [{ precipitationProbability: weatherContext?.rainfallProbability || 40 }],
