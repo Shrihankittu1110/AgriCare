@@ -26,6 +26,7 @@ export const ScanHistoryPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [failedImages, setFailedImages] = useState({});
 
   const fetchScans = async () => {
     setIsLoading(true);
@@ -159,6 +160,9 @@ export const ScanHistoryPage = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredScans.map((scan) => {
             const isHealthy = scan.healthStatus === 'Healthy';
+            const isNonDiagnostic =
+              scan.healthStatus === 'Inconclusive' || scan.healthStatus === 'Unsupported Crop';
+            const imgFailed = Boolean(failedImages[scan._id]);
             return (
               <Link
                 key={scan._id}
@@ -167,16 +171,19 @@ export const ScanHistoryPage = () => {
               >
                 <div>
                   {/* Photo Banner */}
-                  <div className="relative aspect-[16/10] bg-gray-100 overflow-hidden">
-                    {scan.imageUrl ? (
+                  <div className="relative aspect-[16/10] bg-cream-50 overflow-hidden">
+                    {scan.imageUrl && !imgFailed ? (
                       <img
                         src={resolveImageUrl(scan.imageUrl)}
                         alt="Crop leaf observation"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        onError={() =>
+                          setFailedImages((prev) => ({ ...prev, [scan._id]: true }))
+                        }
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-xs text-gray-400">
-                        No Image Preview
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-xs text-gray-400">
+                        <span>Preview unavailable</span>
                       </div>
                     )}
                     <div className="absolute top-3 left-3">
@@ -184,6 +191,8 @@ export const ScanHistoryPage = () => {
                         className={`text-[11px] font-bold px-2.5 py-1 rounded-full shadow-xs backdrop-blur-md border ${
                           isHealthy
                             ? 'bg-emerald-100/90 text-emerald-800 border-emerald-300'
+                            : isNonDiagnostic
+                            ? 'bg-gray-100/95 text-gray-700 border-gray-300'
                             : 'bg-amber-100/90 text-amber-800 border-amber-300'
                         }`}
                       >
@@ -211,11 +220,15 @@ export const ScanHistoryPage = () => {
                       {scan.crop?.name}
                     </h3>
                     <p className="text-xs text-agri-800 font-medium truncate mt-0.5">
-                      {scan.disease?.name}
+                      {isNonDiagnostic
+                        ? scan.healthStatus === 'Unsupported Crop'
+                          ? 'Not supported yet (6 crops only)'
+                          : 'Not a crop image'
+                        : scan.disease?.name}
                     </p>
 
                     <div className="mt-4 flex items-center justify-between text-xs text-gray-500 pt-3 border-t border-gray-100">
-                      <span>Confidence: {scan.confidenceScore}%</span>
+                      <span>{isNonDiagnostic ? 'N/A' : `Confidence: ${scan.confidenceScore}%`}</span>
                       <span className="font-semibold text-agri-600 flex items-center gap-1">
                         <span>Details</span>
                         <ExternalLink className="w-3.5 h-3.5" />

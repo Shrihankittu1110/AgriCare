@@ -12,7 +12,13 @@ export const getWeatherData = async (latitude, longitude, locationName = 'Select
   const cached = weatherCache.get(cacheKey);
 
   if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-    return cached.data;
+    return {
+      ...cached.data,
+      location: {
+        ...cached.data.location,
+        name: locationName || cached.data.location?.name || 'Selected Location',
+      },
+    };
   }
 
   let weatherResult = null;

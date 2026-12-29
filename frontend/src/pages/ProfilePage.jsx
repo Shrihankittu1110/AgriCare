@@ -14,6 +14,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { authService } from '../services/authService';
+import { weatherService } from '../services/weatherService';
 
 export const ProfilePage = () => {
   const { t, i18n } = useTranslation();
@@ -33,14 +34,33 @@ export const ProfilePage = () => {
     setIsSaving(true);
 
     try {
+      let locationPayload = {
+        name: formData.locationName.trim(),
+        latitude: user?.location?.latitude || 16.3067,
+        longitude: user?.location?.longitude || 80.4365,
+      };
+
+      const prevName = (user?.location?.name || '').trim().toLowerCase();
+      const nextName = formData.locationName.trim();
+      if (nextName && nextName.toLowerCase() !== prevName) {
+        const search = await weatherService.searchLocations(nextName);
+        if (search?.success && search.locations?.length > 0) {
+          const best = search.locations[0];
+          locationPayload = {
+            name: best.name,
+            latitude: best.latitude,
+            longitude: best.longitude,
+          };
+          setFormData((prev) => ({ ...prev, locationName: best.name }));
+        } else {
+          showToast('City not found — saved name, but kept previous weather coordinates.', 'warning');
+        }
+      }
+
       const updatedProfile = {
         name: formData.name,
         preferredLanguage: formData.preferredLanguage,
-        location: {
-          name: formData.locationName,
-          latitude: user?.location?.latitude || 16.3067,
-          longitude: user?.location?.longitude || 80.4365,
-        },
+        location: locationPayload,
       };
 
       await authService.updateProfile(updatedProfile);

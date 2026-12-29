@@ -3,8 +3,8 @@ import fs from 'fs';
 import dns from 'dns';
 import { config } from './env.js';
 
-// Ensure DNS SRV records resolve reliably on Windows for MongoDB Atlas
-if (config.mongodbUri.startsWith('mongodb+srv://')) {
+// Ensure DNS SRV records resolve reliably on Windows for MongoDB Atlas (use native DNS on Linux/Render)
+if (process.platform === 'win32' && config.mongodbUri.startsWith('mongodb+srv://')) {
   try {
     dns.setServers(['8.8.8.8', '1.1.1.1']);
   } catch (dnsErr) {

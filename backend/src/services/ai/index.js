@@ -38,7 +38,14 @@ export const askAssistant = async ({
         systemPrompt += `\n[Crop Context]: ${cropContext.cropName || 'Unknown'} — ${cropContext.diseaseName || 'None'} (${cropContext.healthStatus || 'N/A'})`;
       }
       if (weatherContext) {
-        systemPrompt += `\n[Weather]: ${weatherContext.temperature}°C, ${weatherContext.condition}, ${weatherContext.humidity}% RH`;
+        const wParts = [];
+        if (weatherContext.locationName) wParts.push(weatherContext.locationName);
+        if (weatherContext.temperature != null) wParts.push(`${weatherContext.temperature}°C`);
+        if (weatherContext.condition) wParts.push(weatherContext.condition);
+        if (weatherContext.humidity != null) wParts.push(`${weatherContext.humidity}% RH`);
+        if (wParts.length > 0) {
+          systemPrompt += `\n[Weather]: ${wParts.join(', ')}`;
+        }
       }
 
       const backup = await generateWithOpenRouter({

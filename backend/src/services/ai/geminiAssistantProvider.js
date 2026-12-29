@@ -26,7 +26,14 @@ Guidelines:
   }
 
   if (weatherContext) {
-    contextPrefix += `\n[Local Weather Context]: Temp: ${weatherContext.temperature}°C, Condition: ${weatherContext.condition}, Humidity: ${weatherContext.humidity}%`;
+    const parts = [];
+    if (weatherContext.locationName) parts.push(`Location: ${weatherContext.locationName}`);
+    if (weatherContext.temperature != null) parts.push(`Temp: ${weatherContext.temperature}°C`);
+    if (weatherContext.condition) parts.push(`Condition: ${weatherContext.condition}`);
+    if (weatherContext.humidity != null) parts.push(`Humidity: ${weatherContext.humidity}%`);
+    if (parts.length > 0) {
+      contextPrefix += `\n[Local Weather Context]: ${parts.join(', ')}`;
+    }
   }
 
   const formattedContents = messages.map((m) => ({
