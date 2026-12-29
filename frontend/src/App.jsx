@@ -18,6 +18,7 @@ import { WeatherPage } from './pages/WeatherPage';
 import { AssistantPage } from './pages/AssistantPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { ScrollToTop } from './components/common/ScrollToTop';
 
 export const App = () => {
   return (
@@ -27,6 +28,7 @@ export const App = () => {
         v7_relativeSplatPath: true,
       }}
     >
+      <ScrollToTop />
       <ToastProvider>
         <AuthProvider>
           <Routes>

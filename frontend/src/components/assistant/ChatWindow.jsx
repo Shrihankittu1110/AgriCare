@@ -15,7 +15,7 @@ export const ChatWindow = ({
 }) => {
   const { t, i18n } = useTranslation();
   const [inputText, setInputText] = useState('');
-  const messagesEndRef = useRef(null);
+  const feedRef = useRef(null);
   const { isSpeaking, activeTextId, speak, stop } = useSpeechSynthesis();
 
   const suggestedQuestions = [
@@ -25,12 +25,17 @@ export const ChatWindow = ({
     'What can I do to prevent leaf spots from spreading?',
   ];
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  // Scroll ONLY inside the chat feed container — never jump the whole page to the footer!
+  const scrollFeedToBottom = () => {
+    if (feedRef.current) {
+      feedRef.current.scrollTo({ top: feedRef.current.scrollHeight, behavior: 'smooth' });
+    }
   };
 
   useEffect(() => {
-    scrollToBottom();
+    if (messages.length > 0 || isLoading) {
+      scrollFeedToBottom();
+    }
   }, [messages, isLoading]);
 
   const handleSubmit = (e) => {
@@ -100,7 +105,7 @@ export const ChatWindow = ({
       )}
 
       {/* Messages Feed */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+      <div ref={feedRef} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center p-6 max-w-md mx-auto">
             <div className="w-16 h-16 rounded-3xl bg-agri-100 text-agri-700 flex items-center justify-center mb-4 shadow-sm">
@@ -197,8 +202,6 @@ export const ChatWindow = ({
             </div>
           </div>
         )}
-
-        <div ref={messagesEndRef} />
       </div>
 
       {/* Input Form Bar */}
