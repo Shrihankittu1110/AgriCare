@@ -267,28 +267,52 @@ export const ScanCropPage = () => {
               <span className="text-[10px] text-gray-500 font-medium">Click to test</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-              <button
-                type="button"
-                onClick={() => handleSelectSample('/samples/tomato_early_blight.jpg', 'tomato_early_blight.jpg')}
-                className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white hover:bg-agri-50 border border-cream-200 text-left transition-all group"
-              >
-                <img src="/samples/tomato_early_blight.jpg" alt="Tomato Early Blight" className="w-10 h-10 rounded-lg object-cover border" />
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-agri-900 truncate">Tomato Early Blight</div>
-                  <div className="text-[10px] text-amber-700 font-medium">Target Lesion Symptoms</div>
-                </div>
-              </button>
-
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               <button
                 type="button"
                 onClick={() => handleSelectSample('/samples/cotton_leaf_curl.jpg', 'cotton_leaf_curl.jpg')}
                 className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white hover:bg-agri-50 border border-cream-200 text-left transition-all group"
               >
-                <img src="/samples/cotton_leaf_curl.jpg" alt="Cotton Leaf Curl" className="w-10 h-10 rounded-lg object-cover border" />
+                <img src="/samples/cotton_leaf_curl.jpg" alt="Cotton Leaf Curl" className="w-11 h-11 rounded-lg object-cover border flex-shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-agri-900 truncate">Cotton Leaf Curl</div>
-                  <div className="text-[10px] text-orange-700 font-medium">Vein Swelling & Curl</div>
+                  <div className="text-xs font-bold text-agri-900 truncate">Cotton — Leaf Curl</div>
+                  <div className="text-[10px] text-orange-700 font-medium truncate">Vein Swelling &amp; Curl</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectSample('/samples/paddy_rice_blast.jpg', 'paddy_rice_blast.jpg')}
+                className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white hover:bg-agri-50 border border-cream-200 text-left transition-all group"
+              >
+                <img src="/samples/paddy_rice_blast.jpg" alt="Paddy Rice Blast" className="w-11 h-11 rounded-lg object-cover border flex-shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-agri-900 truncate">Paddy — Rice Blast</div>
+                  <div className="text-[10px] text-amber-700 font-medium truncate">Diamond Fungal Lesions</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectSample('/samples/tomato_early_blight.jpg', 'tomato_early_blight.jpg')}
+                className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white hover:bg-agri-50 border border-cream-200 text-left transition-all group"
+              >
+                <img src="/samples/tomato_early_blight.jpg" alt="Tomato Early Blight" className="w-11 h-11 rounded-lg object-cover border flex-shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-agri-900 truncate">Tomato — Early Blight</div>
+                  <div className="text-[10px] text-amber-700 font-medium truncate">Target Ring Lesions</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectSample('/samples/chilli_leaf_curl.jpg', 'chilli_leaf_curl.jpg')}
+                className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white hover:bg-agri-50 border border-cream-200 text-left transition-all group"
+              >
+                <img src="/samples/chilli_leaf_curl.jpg" alt="Chilli Leaf Curl" className="w-11 h-11 rounded-lg object-cover border flex-shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-agri-900 truncate">Chilli — Leaf Curl</div>
+                  <div className="text-[10px] text-red-700 font-medium truncate">Upward Curl (Murda)</div>
                 </div>
               </button>
 
@@ -297,22 +321,34 @@ export const ScanCropPage = () => {
                 onClick={() => handleSelectSample('/samples/corn_fall_armyworm.jpg', 'corn_fall_armyworm.jpg')}
                 className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white hover:bg-agri-50 border border-cream-200 text-left transition-all group"
               >
-                <img src="/samples/corn_fall_armyworm.jpg" alt="Corn Fall Armyworm" className="w-10 h-10 rounded-lg object-cover border" />
+                <img src="/samples/corn_fall_armyworm.jpg" alt="Maize Fall Armyworm" className="w-11 h-11 rounded-lg object-cover border flex-shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-agri-900 truncate">Corn Fall Armyworm</div>
-                  <div className="text-[10px] text-red-700 font-medium">Chewed Leaf Whorls</div>
+                  <div className="text-xs font-bold text-agri-900 truncate">Maize — Fall Armyworm</div>
+                  <div className="text-[10px] text-red-700 font-medium truncate">Chewed Leaf Whorls</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectSample('/samples/sugarcane_red_rot.jpg', 'sugarcane_red_rot.jpg')}
+                className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white hover:bg-agri-50 border border-cream-200 text-left transition-all group"
+              >
+                <img src="/samples/sugarcane_red_rot.jpg" alt="Sugarcane Red Rot" className="w-11 h-11 rounded-lg object-cover border flex-shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-agri-900 truncate">Sugarcane — Red Rot</div>
+                  <div className="text-[10px] text-rose-700 font-medium truncate">Red Pith &amp; White Bands</div>
                 </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleSelectSample('/samples/healthy_tomato_leaf.jpg', 'healthy_tomato_leaf.jpg')}
-                className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white hover:bg-agri-50 border border-cream-200 text-left transition-all group"
+                className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white hover:bg-agri-50 border border-cream-200 text-left transition-all group sm:col-span-2 lg:col-span-3 justify-center"
               >
-                <img src="/samples/healthy_tomato_leaf.jpg" alt="Healthy Tomato Leaf" className="w-10 h-10 rounded-lg object-cover border" />
+                <img src="/samples/healthy_tomato_leaf.jpg" alt="Healthy Tomato Leaf" className="w-10 h-10 rounded-lg object-cover border flex-shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-agri-900 truncate">Healthy Tomato Leaf</div>
-                  <div className="text-[10px] text-emerald-700 font-medium">Vibrant & Disease-Free</div>
+                  <div className="text-xs font-bold text-agri-900 truncate">Healthy Tomato Leaf (Control Benchmark)</div>
+                  <div className="text-[10px] text-emerald-700 font-medium truncate">Vibrant &amp; Disease-Free</div>
                 </div>
               </button>
             </div>

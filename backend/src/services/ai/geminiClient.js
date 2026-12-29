@@ -1,12 +1,15 @@
 import axios from 'axios';
+import https from 'https';
 import { config } from '../../config/env.js';
+
+// Reuse TLS connections across Gemini calls to cut first-byte latency on repeated scans
+const geminiHttpAgent = new https.Agent({ keepAlive: true, maxSockets: 10 });
 
 // Verified active Flash-Lite models (higher free-tier RPD ~500 vs standard Flash ~20 RPD)
 const DEFAULT_FLASH_LITE_MODELS = [
   'gemini-flash-lite-latest',
   'gemini-3.1-flash-lite',
   'gemini-3.5-flash-lite',
-  'gemini-3.1-flash-lite-preview',
 ];
 
 // Secondary backup models only tried if every Flash-Lite model fails
@@ -216,6 +219,7 @@ export const generateWithGeminiFallback = async ({
             'Content-Type': 'application/json',
             'X-goog-api-key': apiKey,
           },
+          httpsAgent: geminiHttpAgent,
           timeout: timeoutMs,
         });
 

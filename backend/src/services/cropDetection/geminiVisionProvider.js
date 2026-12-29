@@ -189,7 +189,7 @@ export const analyzeCropWithGemini = async (imagePath, mimeType = 'image/jpeg', 
 
   const { text, model } = await generateWithGeminiFallback({
     payload,
-    timeoutMs: 22000,
+    timeoutMs: 15000,
     requireImage: true,
     contextLabel: 'Crop image analysis',
   });
