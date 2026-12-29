@@ -34,20 +34,37 @@ export const getOpenWeather = async (latitude, longitude, locationName = 'Select
       timestamp: first.dt_txt,
     };
 
-    // Aggregate by day for 5-day forecast
+    // Aggregate by day for 5-day forecast (accurate max rain prob, total mm, max wind, representative condition)
     const dailyMap = new Map();
     data.list.forEach((item) => {
       const day = item.dt_txt.split(' ')[0];
+      const rain3h = item.rain?.['3h'] || 0;
+      const windKmh = Math.round((item.wind?.speed || 0) * 3.6);
+      const popPct = item.pop ? Math.round(item.pop * 100) : 0;
+      const desc = item.weather?.[0]?.description || 'Clear sky';
+      const code = item.weather?.[0]?.id || 800;
+
       if (!dailyMap.has(day)) {
         dailyMap.set(day, {
           date: day,
           temps: [item.main.temp],
-          descriptions: [item.weather[0].description],
-          rainProb: item.pop ? Math.round(item.pop * 100) : 0,
+          descriptions: [desc],
+          rainProb: popPct,
+          precipitationSum: rain3h,
+          windSpeedMax: windKmh,
+          weatherCode: code,
         });
       } else {
         const existing = dailyMap.get(day);
         existing.temps.push(item.main.temp);
+        existing.rainProb = Math.max(existing.rainProb, popPct);
+        existing.precipitationSum += rain3h;
+        existing.windSpeedMax = Math.max(existing.windSpeedMax, windKmh);
+        // Prefer midday/rainy condition over plain clear sky if significant
+        if (code < 800 && existing.weatherCode >= 800) {
+          existing.weatherCode = code;
+          existing.descriptions[0] = desc;
+        }
       }
     });
 
@@ -56,11 +73,11 @@ export const getOpenWeather = async (latitude, longitude, locationName = 'Select
       tempMax: Math.round(Math.max(...d.temps)),
       tempMin: Math.round(Math.min(...d.temps)),
       precipitationProbability: d.rainProb,
-      precipitationSum: 0,
-      windSpeedMax: 15,
-      weatherCode: 800,
+      precipitationSum: Math.round(d.precipitationSum * 10) / 10,
+      windSpeedMax: d.windSpeedMax,
+      weatherCode: d.weatherCode,
       description: d.descriptions[0] || 'Clear sky',
-      icon: 'sun',
+      icon: d.weatherCode < 600 ? 'rain' : d.weatherCode < 800 ? 'cloud' : 'sun',
     }));
 
     return {

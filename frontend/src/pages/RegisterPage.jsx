@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Sprout, User, Mail, Lock, Globe, MapPin, ArrowRight, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { weatherService } from '../services/weatherService';
 
 export const RegisterPage = () => {
   const { t } = useTranslation();
@@ -41,17 +42,36 @@ export const RegisterPage = () => {
     setIsLoading(true);
 
     try {
+      let location = {
+        name: formData.locationName.trim() || 'Guntur, Andhra Pradesh',
+        latitude: 16.3067,
+        longitude: 80.4365,
+      };
+
+      // Geocode the entered city so saved coordinates match the user's real district
+      if (location.name.toLowerCase() !== 'guntur, andhra pradesh') {
+        try {
+          const search = await weatherService.searchLocations(location.name);
+          if (search?.success && search.locations?.length > 0) {
+            const best = search.locations[0];
+            location = {
+              name: best.name,
+              latitude: best.latitude,
+              longitude: best.longitude,
+            };
+          }
+        } catch {
+          // Keep default fallback coordinates if geocoding is temporarily unreachable
+        }
+      }
+
       const res = await register({
         name: formData.name,
         email: formData.email,
         password: formData.password,
         confirmPassword: formData.confirmPassword,
         preferredLanguage: formData.preferredLanguage,
-        location: {
-          name: formData.locationName || 'Indore, Madhya Pradesh',
-          latitude: 22.7196,
-          longitude: 75.8577,
-        },
+        location,
       });
 
       if (res.success) {

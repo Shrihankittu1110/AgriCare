@@ -7,7 +7,7 @@ export const Footer = () => {
   const { t } = useTranslation();
 
   return (
-    <footer className="bg-agri-900 text-cream-100 border-t border-agri-800 pt-12 pb-16 md:pb-12 transition-all">
+    <footer className="bg-agri-900 text-cream-100 border-t border-agri-800 pt-12 pb-24 md:pb-12 transition-all">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-10 border-b border-agri-800/80">
           {/* Brand Info */}

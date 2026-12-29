@@ -23,6 +23,7 @@ import { WeatherAgronomyAlerts } from '../components/weather/WeatherAgronomyAler
 import { weatherService } from '../services/weatherService';
 import { scanService } from '../services/scanService';
 import { authService } from '../services/authService';
+import { resolveImageUrl } from '../utils/imageUrl';
 
 export const DashboardPage = () => {
   const { t } = useTranslation();
@@ -34,6 +35,7 @@ export const DashboardPage = () => {
   const [isWeatherLoading, setIsWeatherLoading] = useState(true);
   const [recentScans, setRecentScans] = useState([]);
   const [isScansLoading, setIsScansLoading] = useState(true);
+  const [failedThumbnails, setFailedThumbnails] = useState({});
 
   // Location search modal
   const [searchModalOpen, setSearchModalOpen] = useState(false);
@@ -280,18 +282,24 @@ export const DashboardPage = () => {
               <div className="space-y-3">
                 {recentScans.map((scan) => {
                   const isHealthy = scan.healthStatus === 'Healthy';
+                  const isNonDiagnostic =
+                    scan.healthStatus === 'Inconclusive' || scan.healthStatus === 'Unsupported Crop';
+                  const thumbFailed = Boolean(failedThumbnails[scan._id]);
                   return (
                     <Link
                       key={scan._id}
                       to={`/history/${scan._id}`}
                       className="flex items-center gap-3.5 p-3 rounded-2xl border border-gray-100 hover:border-agri-200 hover:bg-agri-50/50 transition-all group"
                     >
-                      <div className="w-12 h-12 rounded-xl bg-gray-100 overflow-hidden flex-shrink-0 border border-gray-200">
-                        {scan.imageUrl ? (
+                      <div className="w-12 h-12 rounded-xl bg-cream-50 overflow-hidden flex-shrink-0 border border-gray-200">
+                        {scan.imageUrl && !thumbFailed ? (
                           <img
-                            src={scan.imageUrl}
+                            src={resolveImageUrl(scan.imageUrl)}
                             alt="Crop leaf thumbnail"
                             className="w-full h-full object-cover"
+                            onError={() =>
+                              setFailedThumbnails((prev) => ({ ...prev, [scan._id]: true }))
+                            }
                           />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-[10px] text-gray-400">
@@ -301,14 +309,16 @@ export const DashboardPage = () => {
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-bold text-agri-dark truncate">
                             {scan.crop?.name}
                           </span>
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap flex-shrink-0 ${
                               isHealthy
                                 ? 'bg-emerald-100 text-emerald-800'
+                                : isNonDiagnostic
+                                ? 'bg-gray-100 text-gray-700'
                                 : 'bg-amber-100 text-amber-800'
                             }`}
                           >
@@ -316,7 +326,11 @@ export const DashboardPage = () => {
                           </span>
                         </div>
                         <div className="text-[11px] text-gray-500 truncate">
-                          {scan.disease?.name}
+                          {isNonDiagnostic
+                            ? scan.healthStatus === 'Unsupported Crop'
+                              ? 'Not supported yet (6 crops only)'
+                              : 'Not a crop image'
+                            : scan.disease?.name}
                         </div>
                         <div className="text-[10px] text-gray-400 mt-0.5">
                           {new Date(scan.createdAt).toLocaleDateString()}

@@ -39,7 +39,9 @@ api.interceptors.response.use(
       // If unauthorized and not on login/register page, clear token
       if (
         !window.location.pathname.includes('/login') &&
-        !window.location.pathname.includes('/register')
+        !window.location.pathname.includes('/register') &&
+        !window.location.pathname.includes('/forgot-password') &&
+        !window.location.pathname.includes('/reset-password')
       ) {
         localStorage.removeItem('agricare_token');
         localStorage.removeItem('agricare_user');

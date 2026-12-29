@@ -113,18 +113,18 @@ export const Navbar = () => {
                 >
                   {t('nav.home')}
                 </Link>
-                <a
-                  href="/#features"
+                <Link
+                  to="/#features"
                   className="text-sm font-medium text-gray-600 hover:text-agri-700 transition-colors"
                 >
                   {t('nav.features')}
-                </a>
-                <a
-                  href="/#how-it-works"
+                </Link>
+                <Link
+                  to="/#how-it-works"
                   className="text-sm font-medium text-gray-600 hover:text-agri-700 transition-colors"
                 >
                   {t('nav.howItWorks')}
-                </a>
+                </Link>
                 <Link
                   to="/weather"
                   className={`text-sm font-medium transition-colors ${
@@ -133,12 +133,12 @@ export const Navbar = () => {
                 >
                   {t('nav.weather')}
                 </Link>
-                <a
-                  href="/#about"
+                <Link
+                  to="/#about"
                   className="text-sm font-medium text-gray-600 hover:text-agri-700 transition-colors"
                 >
                   {t('nav.about')}
-                </a>
+                </Link>
               </>
             )}
           </div>
