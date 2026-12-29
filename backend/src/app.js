@@ -122,7 +122,7 @@ const healthCheckHandler = (req, res) => {
           : config.aiProviderApiKey
           ? `Gemini Vision (${config.aiModel})`
           : 'Not Configured',
-      backupAi: config.openRouterApiKey ? 'OpenRouter Enabled' : 'Disabled',
+      backupAi: config.openRouterApiKey ? `OpenRouter (${config.openRouterModel})` : 'Disabled',
     },
   });
 };

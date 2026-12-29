@@ -50,9 +50,9 @@ export const config = {
   aiProviderApiKey: (process.env.AI_PROVIDER_API_KEY || process.env.GEMINI_API_KEY || '').trim(),
   aiModel: (process.env.AI_MODEL || 'gemini-flash-lite-latest').trim(),
 
-  // Optional Secondary AI Fallback Provider (OpenRouter)
+  // Optional Secondary AI Fallback Provider (OpenRouter — 'openrouter/free' auto-routes vision & text)
   openRouterApiKey: (process.env.OPENROUTER_API_KEY || '').trim(),
-  openRouterModel: (process.env.OPENROUTER_MODEL || 'nvidia/nemotron-nano-12b-v2-vl:free').trim(),
+  openRouterModel: (process.env.OPENROUTER_MODEL || 'openrouter/free').trim(),
 
   // Crop detection ('gemini', 'auto', or 'demo')
   cropDetectionProvider: (process.env.CROP_DETECTION_PROVIDER || 'gemini').trim(),
