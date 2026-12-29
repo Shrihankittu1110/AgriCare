@@ -1,9 +1,19 @@
 import express from 'express';
-import { analyzeScan, getScans, getScanById, deleteScan, translateScan } from '../controllers/scanController.js';
+import {
+  analyzeScan,
+  getScans,
+  getScanById,
+  getScanImage,
+  deleteScan,
+  translateScan,
+} from '../controllers/scanController.js';
 import { authenticate } from '../middleware/auth.js';
 import { upload } from '../middleware/upload.js';
 
 const router = express.Router();
+
+// Public image stream route (ObjectId-addressed, cached) so <img> tags render directly
+router.get('/:id/image', getScanImage);
 
 router.use(authenticate);
 

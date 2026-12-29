@@ -111,7 +111,7 @@ const healthCheckHandler = (req, res) => {
       connected: mongoose.connection.readyState === 1,
     },
     storage: {
-      mode: isCloudinaryConfigured() ? 'cloudinary' : 'local-disk',
+      mode: isCloudinaryConfigured() ? 'cloudinary' : 'mongodb',
     },
     providers: {
       weather: config.weatherApiKey ? 'OpenWeatherMap API' : 'Open-Meteo',

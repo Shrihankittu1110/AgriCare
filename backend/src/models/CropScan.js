@@ -20,6 +20,14 @@ const cropScanSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    imageMimeType: {
+      type: String,
+      default: '',
+    },
+    imageData: {
+      type: Buffer,
+      select: false,
+    },
     originalFilename: {
       type: String,
       default: '',
@@ -134,6 +142,12 @@ const cropScanSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+    toJSON: {
+      transform: (_doc, ret) => {
+        delete ret.imageData;
+        return ret;
+      },
+    },
   }
 );
 

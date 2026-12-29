@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import mongoose from 'mongoose';
 import { CropScan } from '../models/CropScan.js';
 import { isCloudinaryConfigured } from '../config/env.js';
 import { detectCropDisease } from '../services/cropDetection/index.js';
@@ -34,9 +35,12 @@ export const analyzeScan = async (req, res, next) => {
     const imagePath = req.file.path;
     const mimeType = req.file.mimetype;
     const filename = req.file.filename;
+    const scanId = new mongoose.Types.ObjectId();
     let storedImagePath = imagePath;
     let storedImageUrl = `/uploads/${filename}`;
     let imagePublicId = '';
+    let imageData = undefined;
+    let imageMimeType = mimeType || 'image/jpeg';
 
     // Perform AI analysis
     const diagnostic = await detectCropDisease({
@@ -49,7 +53,8 @@ export const analyzeScan = async (req, res, next) => {
       scanContext,
     });
 
-    // Persist image in Cloudinary when configured (so Render redeploys never break thumbnails)
+    // 1. Persist image in Cloudinary when configured
+    let storedInCloud = false;
     if (isCloudinaryConfigured()) {
       try {
         const uploaded = await uploadImageToCloudinary(imagePath, mimeType);
@@ -57,13 +62,30 @@ export const analyzeScan = async (req, res, next) => {
           storedImageUrl = uploaded.secureUrl;
           storedImagePath = uploaded.secureUrl;
           imagePublicId = uploaded.publicId || '';
-          // Clean up temporary local file after successful cloud upload
+          storedInCloud = true;
           if (fs.existsSync(imagePath)) {
             fs.unlinkSync(imagePath);
           }
         }
       } catch (cloudErr) {
-        console.warn('[ScanController] Cloudinary upload failed, retaining local file:', cloudErr.message);
+        console.warn('[ScanController] Cloudinary upload failed, falling back to MongoDB:', cloudErr.message);
+      }
+    }
+
+    // 2. Otherwise store compressed image bytes permanently in MongoDB Atlas
+    // (survives Render free-tier restarts/redeploys with zero extra services)
+    if (!storedInCloud && fs.existsSync(imagePath)) {
+      const MAX_DB_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB safety cap (compressed photos are ~120–250 KB)
+      try {
+        const stat = fs.statSync(imagePath);
+        if (stat.size > 0 && stat.size <= MAX_DB_IMAGE_BYTES) {
+          imageData = fs.readFileSync(imagePath);
+          storedImagePath = 'mongodb';
+          storedImageUrl = `/api/scans/${scanId}/image`;
+          fs.unlinkSync(imagePath);
+        }
+      } catch (dbImgErr) {
+        console.warn('[ScanController] Could not buffer image for MongoDB storage:', dbImgErr.message);
       }
     }
 
@@ -85,10 +107,13 @@ export const analyzeScan = async (req, res, next) => {
 
     // Create database record with cached initial language snapshot
     const scan = await CropScan.create({
+      _id: scanId,
       userId: req.user._id,
       imagePath: storedImagePath,
       imageUrl: storedImageUrl,
       imagePublicId,
+      imageMimeType,
+      ...(imageData ? { imageData } : {}),
       originalFilename: req.file.originalname,
       fileSize: req.file.size,
       crop: diagnostic.crop,
@@ -193,6 +218,37 @@ export const getScanById = async (req, res, next) => {
   }
 };
 
+export const getScanImage = async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ success: false, message: 'Image not found.' });
+    }
+
+    const scan = await CropScan.findById(req.params.id).select('+imageData imageMimeType imageUrl imagePath');
+    if (!scan) {
+      return res.status(404).json({ success: false, message: 'Scan image not found.' });
+    }
+
+    if (scan.imageData && scan.imageData.length > 0) {
+      res.set('Content-Type', scan.imageMimeType || 'image/jpeg');
+      res.set('Cache-Control', 'public, max-age=31536000, immutable');
+      return res.send(scan.imageData);
+    }
+
+    if (scan.imageUrl && /^https?:\/\//i.test(scan.imageUrl)) {
+      return res.redirect(scan.imageUrl);
+    }
+
+    if (scan.imagePath && scan.imagePath !== 'mongodb' && fs.existsSync(scan.imagePath)) {
+      return res.sendFile(path.resolve(scan.imagePath));
+    }
+
+    return res.status(404).json({ success: false, message: 'Image file is no longer available.' });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const deleteScan = async (req, res, next) => {
   try {
     const scan = await CropScan.findById(req.params.id);
@@ -211,10 +267,15 @@ export const deleteScan = async (req, res, next) => {
       });
     }
 
-    // Delete image from Cloudinary if stored remotely, else delete local file
+    // Delete image from Cloudinary if stored remotely, else delete local file (MongoDB buffers drop with the doc)
     if (scan.imagePublicId) {
       await deleteImageFromCloudinary(scan.imagePublicId);
-    } else if (scan.imagePath && !scan.imagePath.startsWith('http') && fs.existsSync(scan.imagePath)) {
+    } else if (
+      scan.imagePath &&
+      scan.imagePath !== 'mongodb' &&
+      !scan.imagePath.startsWith('http') &&
+      fs.existsSync(scan.imagePath)
+    ) {
       try {
         fs.unlinkSync(scan.imagePath);
       } catch (fileErr) {
