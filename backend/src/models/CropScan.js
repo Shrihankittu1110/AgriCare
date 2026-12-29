@@ -54,6 +54,15 @@ const cropScanSchema = new mongoose.Schema(
       scientificName: { type: String, default: '' },
       confidence: { type: Number, default: 0 },
     },
+    alternativeDiagnosis: {
+      name: { type: String, default: '' },
+      confidence: { type: Number, default: 0 },
+      reason: { type: String, default: '' },
+    },
+    scanContext: {
+      plantPart: { type: String, default: '' },
+      growthStage: { type: String, default: '' },
+    },
     healthStatus: {
       type: String,
       default: 'Healthy',

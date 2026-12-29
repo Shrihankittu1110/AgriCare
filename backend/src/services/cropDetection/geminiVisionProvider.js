@@ -83,6 +83,20 @@ export const normalizeDiagnosis = (raw, modelName, providerName = 'Google Gemini
       scientificName: isNonDiagnostic ? '' : raw?.disease?.scientificName?.trim() || '',
       confidence: isNonDiagnostic ? 0 : clampScore(raw?.disease?.confidence, clampScore(raw?.confidenceScore, 65)),
     },
+    alternativeDiagnosis:
+      !isNonDiagnostic &&
+      raw?.alternativeDiagnosis?.name &&
+      !isPlaceholderText(raw.alternativeDiagnosis.name) &&
+      raw.alternativeDiagnosis.name.trim().toLowerCase() !== diseaseName.toLowerCase()
+        ? {
+            name: raw.alternativeDiagnosis.name.trim(),
+            confidence: clampScore(raw.alternativeDiagnosis.confidence, 0),
+            reason:
+              typeof raw.alternativeDiagnosis.reason === 'string'
+                ? raw.alternativeDiagnosis.reason.trim()
+                : '',
+          }
+        : { name: '', confidence: 0, reason: '' },
     healthStatus,
     confidenceScore: clampScore(raw?.confidenceScore, 70),
     severityEstimate,
@@ -117,7 +131,7 @@ export const normalizeDiagnosis = (raw, modelName, providerName = 'Google Gemini
   };
 };
 
-export const buildCropDiagnosticPrompt = (targetLanguage = 'en') => {
+export const buildCropDiagnosticPrompt = (targetLanguage = 'en', scanContext = {}) => {
   const langLabel =
     targetLanguage === 'te'
       ? 'Telugu (తెలుగు)'
@@ -125,8 +139,17 @@ export const buildCropDiagnosticPrompt = (targetLanguage = 'en') => {
       ? 'Hindi (हिन्दी)'
       : 'English';
 
+  const contextHints = [];
+  if (scanContext?.plantPart) contextHints.push(`Reported plant part: ${scanContext.plantPart}`);
+  if (scanContext?.growthStage) contextHints.push(`Reported crop stage: ${scanContext.growthStage}`);
+  const contextBlock =
+    contextHints.length > 0
+      ? `\nFarmer-provided context (use to distinguish look-alike issues):\n- ${contextHints.join('\n- ')}\n`
+      : '';
+
   return `You are a senior agricultural botanist and plant pathologist specializing in 6 Indian crops ONLY:
 SUPPORTED CROPS: Cotton, Paddy (Rice), Tomato, Chilli, Maize (Corn), and Sugarcane.
+${contextBlock}
 
 Carefully inspect this image in two steps:
 1. IDENTIFY THE EXACT PLANT/CROP FIRST by checking leaf shape, venation (parallel monocot veins like Paddy/Maize/Sugarcane vs netted dicot veins like Cotton/Tomato/Chilli), margins, stem, fruit, flower, boll, or canopy structure.
@@ -145,6 +168,7 @@ Return ONLY valid JSON:
 {
   "crop": { "name": "Cotton | Paddy | Tomato | Chilli | Maize | Sugarcane | exact other plant name | 'No Crop Detected'", "scientificName": "Latin binomial or empty string", "confidence": 0-100 },
   "disease": { "name": "Specific disease/pest/deficiency, 'None / Healthy Crop' (ONLY if Healthy), 'Not a Crop Image' (if Inconclusive), or 'Unsupported Crop'", "scientificName": "Pathogen or pest Latin name or empty string", "confidence": 0-100 },
+  "alternativeDiagnosis": { "name": "2nd most likely disease/pest if symptoms could overlap, else empty string", "confidence": 0-100, "reason": "Brief visual difference to check" },
   "healthStatus": "Healthy" | "Suspected Disease" | "Pest Damage" | "Nutrient Deficiency" | "Inconclusive" | "Unsupported Crop",
   "confidenceScore": 0-100,
   "severityEstimate": "None" | "Low" | "Moderate" | "High" | "Severe" | "Inconclusive",
@@ -161,10 +185,15 @@ Return ONLY valid JSON:
 }`;
 };
 
-export const analyzeCropWithGemini = async (imagePath, mimeType = 'image/jpeg', targetLanguage = 'en') => {
+export const analyzeCropWithGemini = async (
+  imagePath,
+  mimeType = 'image/jpeg',
+  targetLanguage = 'en',
+  scanContext = {}
+) => {
   const imageBytes = fs.readFileSync(imagePath);
   const base64Image = imageBytes.toString('base64');
-  const prompt = buildCropDiagnosticPrompt(targetLanguage);
+  const prompt = buildCropDiagnosticPrompt(targetLanguage, scanContext);
 
   const payload = {
     contents: [

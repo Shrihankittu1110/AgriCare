@@ -7,7 +7,7 @@ import { ScanGuidance } from '../components/scan/ScanGuidance';
 import { ScanResultCard } from '../components/scan/ScanResultCard';
 import { PermissionModal } from '../components/common/PermissionModal';
 import { scanService } from '../services/scanService';
-import { compressLeafImage } from '../utils/imageCompressor';
+import { compressLeafImage, checkImageQuality } from '../utils/imageCompressor';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
@@ -18,6 +18,9 @@ export const ScanCropPage = () => {
 
   const [activeTab, setActiveTab] = useState('upload'); // 'upload' or 'camera'
   const [selectedFile, setSelectedFile] = useState(null);
+  const [imageQuality, setImageQuality] = useState(null);
+  const [plantPart, setPlantPart] = useState('');
+  const [growthStage, setGrowthStage] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analyzedScan, setAnalyzedScan] = useState(null);
   const [error, setError] = useState(null);
@@ -50,10 +53,12 @@ export const ScanCropPage = () => {
     setActiveTab('upload');
   };
 
-  const handleImageCaptureOrSelect = (file) => {
+  const handleImageCaptureOrSelect = async (file) => {
     setSelectedFile(file);
     setActiveTab('upload'); // Switch to preview in upload tab
     setError(null);
+    const quality = await checkImageQuality(file);
+    setImageQuality(quality);
   };
 
   const handleSelectSample = async (samplePath, filename) => {
@@ -62,6 +67,7 @@ export const ScanCropPage = () => {
       const blob = await response.blob();
       const file = new File([blob], filename, { type: 'image/jpeg' });
       setSelectedFile(file);
+      setImageQuality(null);
       setActiveTab('upload');
       setError(null);
       showToast('Sample leaf loaded! Click "Analyze Leaf Health" below.', 'info');
@@ -84,6 +90,8 @@ export const ScanCropPage = () => {
     const formData = new FormData();
     formData.append('image', optimizedFile);
     formData.append('language', i18n.language);
+    if (plantPart) formData.append('plantPart', plantPart);
+    if (growthStage) formData.append('growthStage', growthStage);
     if (user?.location?.latitude) {
       formData.append('latitude', user.location.latitude);
       formData.append('longitude', user.location.longitude);
@@ -117,6 +125,9 @@ export const ScanCropPage = () => {
 
   const handleResetScan = () => {
     setSelectedFile(null);
+    setImageQuality(null);
+    setPlantPart('');
+    setGrowthStage('');
     setAnalyzedScan(null);
     setError(null);
   };
@@ -203,9 +214,67 @@ export const ScanCropPage = () => {
             <div className="space-y-6">
               <ImageUploader
                 selectedFile={selectedFile}
-                onImageSelected={(file) => setSelectedFile(file)}
-                onClear={() => setSelectedFile(null)}
+                onImageSelected={handleImageCaptureOrSelect}
+                onClear={() => {
+                  setSelectedFile(null);
+                  setImageQuality(null);
+                }}
               />
+
+              {selectedFile && imageQuality?.warning && (
+                <div className="p-3.5 bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl text-xs font-medium flex items-start gap-2 max-w-xl mx-auto">
+                  <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                  <span>{imageQuality.warning}</span>
+                </div>
+              )}
+
+              {selectedFile && (
+                <div className="bg-white border border-agri-100 rounded-2xl p-4 max-w-xl mx-auto space-y-3 shadow-xs">
+                  <div className="text-xs font-bold text-agri-900">
+                    Optional: Help improve accuracy (tap if known)
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-semibold text-gray-500">Affected Plant Part</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {['Leaf', 'Stem / Stalk', 'Fruit / Boll / Cob', 'Whole Plant'].map((part) => (
+                        <button
+                          key={part}
+                          type="button"
+                          onClick={() => setPlantPart(plantPart === part ? '' : part)}
+                          className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition-all ${
+                            plantPart === part
+                              ? 'bg-agri-600 text-white border-agri-600'
+                              : 'bg-cream-50 text-agri-900 border-agri-200 hover:bg-agri-50'
+                          }`}
+                        >
+                          {part}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-semibold text-gray-500">Crop Growth Stage</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {['Seedling', 'Vegetative', 'Flowering', 'Fruiting / Maturity'].map((stage) => (
+                        <button
+                          key={stage}
+                          type="button"
+                          onClick={() => setGrowthStage(growthStage === stage ? '' : stage)}
+                          className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition-all ${
+                            growthStage === stage
+                              ? 'bg-agri-600 text-white border-agri-600'
+                              : 'bg-cream-50 text-agri-900 border-agri-200 hover:bg-agri-50'
+                          }`}
+                        >
+                          {stage}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Action Analyze Button */}
               {selectedFile && (

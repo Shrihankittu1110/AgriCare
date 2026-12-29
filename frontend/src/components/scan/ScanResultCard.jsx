@@ -58,6 +58,7 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
     datasetMatch,
     waterProfile,
     disease,
+    alternativeDiagnosis,
     healthStatus,
     confidenceScore = 85,
     severityEstimate = 'Moderate',
@@ -558,6 +559,37 @@ export const ScanResultCard = ({ scan, onScanAnother, onScanUpdated }) => {
                     <span className="text-[10px] text-gray-500 font-medium">
                       {datasetMatch.sourceRef}
                     </span>
+                  )}
+                </div>
+              )}
+
+              {/* Low-Confidence Uncertainty Warning */}
+              {!isNonDiagnostic && healthStatus !== 'Healthy' && confidenceScore < 75 && (
+                <div className="mb-3 p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                  <span>
+                    <span className="font-bold">Moderate / Low Confidence ({confidenceScore}%):</span>{' '}
+                    {language === 'te'
+                      ? 'దయచేసి దగ్గరి నుండి స్పష్టమైన ఫోటో తీయండి లేదా సమీప KVK అధికారిని సంప్రదించండి.'
+                      : language === 'hi'
+                      ? 'कृपया नजदीक से साफ फोटो लें या निकटतम KVK विशेषज्ञ से पुष्टि करें।'
+                      : 'Verify closely — retake a brighter close-up photo or confirm with your local KVK officer.'}
+                  </span>
+                </div>
+              )}
+
+              {/* 2nd Possible Condition (Differential Diagnosis) */}
+              {!isNonDiagnostic && alternativeDiagnosis?.name && (
+                <div className="mb-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                  <span className="font-bold text-slate-900">
+                    {language === 'te' ? 'మరో సంభావ్య సమస్య:' : language === 'hi' ? 'दूसरी संभावित समस्या:' : 'Also Check (2nd Possible):'}
+                  </span>{' '}
+                  <span className="font-semibold text-agri-800">{alternativeDiagnosis.name}</span>
+                  {alternativeDiagnosis.confidence > 0 && (
+                    <span className="text-slate-500"> ({alternativeDiagnosis.confidence}%)</span>
+                  )}
+                  {alternativeDiagnosis.reason && (
+                    <span className="text-slate-600"> — {alternativeDiagnosis.reason}</span>
                   )}
                 </div>
               )}

@@ -134,6 +134,7 @@ export const detectCropDisease = async ({
   latitude = null,
   longitude = null,
   locationName = null,
+  scanContext = {},
 }) => {
   const lat = latitude || 16.3067;
   const lon = longitude || 80.4365;
@@ -164,7 +165,7 @@ export const detectCropDisease = async ({
     let geminiErr = null;
     if (config.aiProviderApiKey) {
       try {
-        result = await analyzeCropWithGemini(imagePath, mimeType, targetLanguage);
+        result = await analyzeCropWithGemini(imagePath, mimeType, targetLanguage, scanContext);
       } catch (err) {
         geminiErr = err;
         console.warn(`[CropDetection] Primary Gemini Vision failed: ${err.message}`);
@@ -175,7 +176,7 @@ export const detectCropDisease = async ({
     if (!result && isOpenRouterConfigured()) {
       try {
         console.log(`[CropDetection] Trying backup OpenRouter model: ${config.openRouterModel}...`);
-        const prompt = buildCropDiagnosticPrompt(targetLanguage);
+        const prompt = buildCropDiagnosticPrompt(targetLanguage, scanContext);
         const backup = await generateWithOpenRouter({
           prompt,
           imagePath,

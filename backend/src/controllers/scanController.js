@@ -18,8 +18,12 @@ export const analyzeScan = async (req, res, next) => {
       });
     }
 
-    const { language = 'en', latitude, longitude, locationName } = req.body;
+    const { language = 'en', latitude, longitude, locationName, plantPart = '', growthStage = '' } = req.body;
     const targetLanguage = ['en', 'te', 'hi'].includes(language) ? language : req.user.preferredLanguage || 'en';
+    const scanContext = {
+      plantPart: typeof plantPart === 'string' ? plantPart.trim().slice(0, 40) : '',
+      growthStage: typeof growthStage === 'string' ? growthStage.trim().slice(0, 40) : '',
+    };
 
     const imagePath = req.file.path;
     const mimeType = req.file.mimetype;
@@ -36,6 +40,7 @@ export const analyzeScan = async (req, res, next) => {
       latitude: latitude ? parseFloat(latitude) : req.user.location?.latitude,
       longitude: longitude ? parseFloat(longitude) : req.user.location?.longitude,
       locationName: locationName || req.user.location?.name,
+      scanContext,
     });
 
     // Persist image in Cloudinary when configured (so Render redeploys never break thumbnails)
@@ -85,6 +90,8 @@ export const analyzeScan = async (req, res, next) => {
       datasetMatch: diagnostic.datasetMatch || { matched: false },
       waterProfile: diagnostic.waterProfile || {},
       disease: diagnostic.disease,
+      alternativeDiagnosis: diagnostic.alternativeDiagnosis || { name: '', confidence: 0, reason: '' },
+      scanContext,
       healthStatus: diagnostic.healthStatus,
       confidenceScore: diagnostic.confidenceScore,
       severityEstimate: diagnostic.severityEstimate,
