@@ -20,6 +20,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { WeatherWidget } from '../components/weather/WeatherWidget';
 import { WeatherAgronomyAlerts } from '../components/weather/WeatherAgronomyAlerts';
+import { CropAnalyticsCard } from '../components/dashboard/CropAnalyticsCard';
 import { weatherService } from '../services/weatherService';
 import { scanService } from '../services/scanService';
 import { authService } from '../services/authService';
@@ -33,6 +34,7 @@ export const DashboardPage = () => {
 
   const [weather, setWeather] = useState(null);
   const [isWeatherLoading, setIsWeatherLoading] = useState(true);
+  const [allScans, setAllScans] = useState([]);
   const [recentScans, setRecentScans] = useState([]);
   const [isScansLoading, setIsScansLoading] = useState(true);
   const [failedThumbnails, setFailedThumbnails] = useState({});
@@ -104,9 +106,11 @@ export const DashboardPage = () => {
   const fetchRecentScans = async () => {
     setIsScansLoading(true);
     try {
-      const data = await scanService.getScans({ limit: 4 });
+      const data = await scanService.getScans({ limit: 100 });
       if (data.success) {
-        setRecentScans(data.scans || []);
+        const scans = data.scans || [];
+        setAllScans(scans);
+        setRecentScans(scans.slice(0, 4));
       }
     } catch (err) {
       console.warn('[Dashboard] Scans fetch failed:', err);
@@ -342,6 +346,8 @@ export const DashboardPage = () => {
               </div>
             )}
           </div>
+
+          {!isScansLoading && <CropAnalyticsCard scans={allScans} />}
         </div>
       </div>
 

@@ -5,6 +5,12 @@ import { isCloudinaryConfigured } from '../config/env.js';
 import { detectCropDisease } from '../services/cropDetection/index.js';
 import { extractScanSnapshot, translateScanData } from '../services/cropDetection/scanTranslator.js';
 import {
+  CROP_DISEASE_DATASET,
+  getSupportedCropByKey,
+} from '../data/cropDiseaseDataset.js';
+import { getLocalizedDatasetRecord } from '../data/cropDiseaseDatasetI18n.js';
+import { generateClimateActionPlan } from '../services/recommendations/weatherAgronomyEngine.js';
+import {
   uploadImageToCloudinary,
   deleteImageFromCloudinary,
 } from '../services/storage/cloudinaryService.js';
@@ -283,7 +289,55 @@ export const translateScan = async (req, res, next) => {
       });
     }
 
-    // 2. Translate from canonical source snapshot (prefer English if available)
+    // 2. Zero-API-call native lookup from our 3-year ICAR/ANGRAU dataset when matched!
+    if (scan.datasetMatch?.matched && scan.datasetMatch?.recordId) {
+      const dsRecord = CROP_DISEASE_DATASET.find((r) => r.id === scan.datasetMatch.recordId);
+      const cropMeta = getSupportedCropByKey(scan.cropKey || dsRecord?.cropKey);
+      if (dsRecord) {
+        const localized = getLocalizedDatasetRecord(dsRecord, targetLanguage);
+        const climatePlan = generateClimateActionPlan({
+          cropName: cropMeta?.name || scan.crop?.name || 'Crop',
+          cropKey: cropMeta?.key || scan.cropKey,
+          diseaseName: localized.diseaseName,
+          currentWeather: scan.weatherContext || {},
+          forecastDays: [{ precipitationProbability: scan.weatherContext?.rainfallProbability || 40 }],
+          targetLanguage,
+        });
+
+        scan.crop = {
+          name: cropMeta?.localizedNames?.[targetLanguage] || scan.crop?.name,
+          scientificName: scan.crop?.scientificName || cropMeta?.scientificName || '',
+          confidence: scan.crop?.confidence ?? 0,
+        };
+        scan.disease = {
+          name: localized.diseaseName,
+          scientificName: dsRecord.pathogen || scan.disease?.scientificName || '',
+          confidence: scan.disease?.confidence ?? 0,
+        };
+        scan.visibleSymptoms = localized.symptoms;
+        scan.likelyCauses = localized.causes;
+        scan.recommendations = localized.recommendations;
+        scan.climateActionPlan = climatePlan;
+        scan.expertConsultationNote = localized.expertEscalation;
+        scan.language = targetLanguage;
+
+        existingCache[targetLanguage] = extractScanSnapshot(scan);
+        scan.translations = existingCache;
+        scan.markModified('translations');
+        await scan.save();
+
+        return res.json({
+          success: true,
+          translated: true,
+          fromCache: true,
+          fromDataset: true,
+          message: `Switched to ${targetLanguage} from verified 3-year dataset.`,
+          scan,
+        });
+      }
+    }
+
+    // 3. Translate from canonical source snapshot (prefer English if available)
     const sourceSnapshot = existingCache.en || existingCache[currentLang];
     const result = await translateScanData(sourceSnapshot, scan.weatherContext || {}, targetLanguage, scan.cropKey);
 

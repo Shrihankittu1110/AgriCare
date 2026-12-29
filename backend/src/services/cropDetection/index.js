@@ -13,6 +13,7 @@ import {
   identifySupportedCrop,
   matchDiseaseFromDataset,
 } from '../../data/cropDiseaseDataset.js';
+import { getLocalizedDatasetRecord } from '../../data/cropDiseaseDatasetI18n.js';
 
 export const buildUnsupportedCropMessage = (detectedCrop, targetLanguage = 'en') => {
   const name = detectedCrop || 'this plant';
@@ -66,9 +67,7 @@ export const applySupportedCropAndDatasetRules = (result, targetLanguage = 'en')
 
   // 3. Valid supported crop -> normalize canonical key & water profile
   result.cropKey = supportedCrop.key;
-  if (targetLanguage === 'en') {
-    result.crop.name = supportedCrop.displayName;
-  }
+  result.crop.name = supportedCrop.localizedNames?.[targetLanguage] || supportedCrop.displayName;
   result.crop.scientificName = result.crop.scientificName || supportedCrop.scientificName;
   result.waterProfile = {
     level: supportedCrop.waterProfile.level,
@@ -93,8 +92,14 @@ export const applySupportedCropAndDatasetRules = (result, targetLanguage = 'en')
     );
 
     if (matchedRecord) {
+      const localized = getLocalizedDatasetRecord(matchedRecord, targetLanguage);
+      result.disease.name = localized.diseaseName;
       result.disease.scientificName = matchedRecord.pathogen || result.disease.scientificName;
       result.healthStatus = matchedRecord.category || result.healthStatus;
+      result.visibleSymptoms = localized.symptoms;
+      result.likelyCauses = localized.causes;
+      result.recommendations = localized.recommendations;
+      result.expertConsultationNote = localized.expertEscalation;
       result.datasetMatch = {
         matched: true,
         recordId: matchedRecord.id,
@@ -102,16 +107,6 @@ export const applySupportedCropAndDatasetRules = (result, targetLanguage = 'en')
         sourceRef: matchedRecord.sourceRef,
         label: `Verified 3-Year Dataset Match (${matchedRecord.recentYears[0]}–${matchedRecord.recentYears[matchedRecord.recentYears.length - 1]})`,
       };
-
-      // In English, directly ground diagnosis with our curated ICAR/ANGRAU dataset record.
-      // In Telugu/Hindi, keep Gemini's localized text (while preserving verified pathogen & dataset badge!).
-      if (targetLanguage === 'en') {
-        result.disease.name = matchedRecord.diseaseName;
-        result.visibleSymptoms = matchedRecord.symptoms;
-        result.likelyCauses = matchedRecord.causes;
-        result.recommendations = matchedRecord.recommendations;
-        result.expertConsultationNote = matchedRecord.expertEscalation;
-      }
     } else {
       // New / unlisted disease not in our 3-year dataset -> keep live AI prediction!
       result.datasetMatch = {
