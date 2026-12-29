@@ -26,6 +26,59 @@ export const HomePage = () => {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [openFaq, setOpenFaq] = useState(null);
+  const [activeCropIdx, setActiveCropIdx] = useState(0);
+
+  const heroCrops = [
+    {
+      name: 'Cotton',
+      issue: 'Leaf Curl Virus (CLCuV)',
+      water: 'Low–Moderate',
+      image: '/samples/cotton_leaf_curl.jpg',
+      tip: 'Stop irrigation before rain to prevent Boll Rot; use yellow sticky traps for Whiteflies.',
+      datasetId: 'COT-CLCV-02',
+    },
+    {
+      name: 'Paddy',
+      issue: 'Rice Blast',
+      water: 'Very High',
+      image: '/samples/paddy_rice_blast.jpg',
+      tip: 'Maintain 2–5 cm shallow standing water (AWD) and avoid excess urea during humid nights.',
+      datasetId: 'PAD-BLST-01',
+    },
+    {
+      name: 'Tomato',
+      issue: 'Early Blight',
+      water: 'Moderate',
+      image: '/samples/tomato_early_blight.jpg',
+      tip: 'Use root-zone drip irrigation only and prune infected lower leaves to keep foliage dry.',
+      datasetId: 'TOM-EBL-01',
+    },
+    {
+      name: 'Chilli',
+      issue: 'Leaf Curl (Murda)',
+      water: 'Low–Moderate',
+      image: '/samples/chilli_leaf_curl.jpg',
+      tip: 'Use raised beds with strict drainage; apply Neem oil / NSKE 5% for Thrips & Mites.',
+      datasetId: 'CHL-MURDA-01',
+    },
+    {
+      name: 'Maize',
+      issue: 'Fall Armyworm',
+      water: 'Moderate',
+      image: '/samples/corn_fall_armyworm.jpg',
+      tip: 'Direct Bt (2 g/L) or Neem oil into young whorls early morning; set pheromone traps.',
+      datasetId: 'MAZ-FAW-01',
+    },
+    {
+      name: 'Sugarcane',
+      issue: 'Red Rot',
+      water: 'High',
+      image: '/samples/sugarcane_red_rot.jpg',
+      tip: 'Use certified clean setts, apply trash mulching, and drain standing water promptly.',
+      datasetId: 'SUG-RED-01',
+    },
+  ];
+  const activeCrop = heroCrops[activeCropIdx];
 
   const handleScanClick = () => {
     if (isAuthenticated) {
@@ -164,43 +217,85 @@ export const HomePage = () => {
               </div>
             </div>
 
-            {/* Right Visual Card */}
+            {/* Right Visual Card: Real 6-Crop Showcase */}
             <div className="lg:col-span-5 relative">
-              <div className="relative mx-auto max-w-md bg-white rounded-3xl p-6 shadow-soft-lg border border-agri-100">
-                {/* Visual Leaf Specimen Card */}
-                <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-gradient-to-br from-emerald-100 to-agri-200 relative mb-5 flex items-center justify-center shadow-inner">
-                  <div className="absolute inset-0 bg-[radial-gradient(#154F24_1px,transparent_1px)] [background-size:16px_16px] opacity-20"></div>
-                  <div className="text-center p-6 z-10">
-                    <Leaf className="w-16 h-16 text-agri-700 mx-auto mb-2 animate-bounce" />
-                    <span className="text-xs font-bold text-agri-900 uppercase tracking-wider block">
-                      Tomato Leaf Sample
-                    </span>
-                    <span className="text-[11px] text-agri-700">Early Blight (Alternaria solani)</span>
+              <div className="relative mx-auto max-w-md bg-white rounded-3xl p-5 sm:p-6 shadow-soft-lg border border-agri-100 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-agri-dark">
+                      6 Supported Crops
+                    </h3>
+                    <p className="text-[11px] text-gray-500">
+                      3-Year Dataset (2024–2026) • Live AI Detection
+                    </p>
                   </div>
-                  <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-md px-3 py-1 rounded-full text-[11px] font-bold text-amber-800 border border-amber-200">
-                    Confidence: 91%
-                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
+                    ✓ Verified
+                  </span>
                 </div>
 
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
+                {/* Real 3×2 Crop Photo Grid */}
+                <div className="grid grid-cols-3 gap-2.5">
+                  {heroCrops.map((crop, idx) => {
+                    const isSelected = idx === activeCropIdx;
+                    return (
+                      <button
+                        key={crop.name}
+                        type="button"
+                        onClick={() => setActiveCropIdx(idx)}
+                        className={`group relative rounded-2xl overflow-hidden border-2 transition-all focus:outline-none ${
+                          isSelected
+                            ? 'border-agri-600 shadow-sm scale-[1.02]'
+                            : 'border-transparent hover:border-agri-200'
+                        }`}
+                      >
+                        <div className="aspect-square w-full bg-gray-100 overflow-hidden">
+                          <img
+                            src={crop.image}
+                            alt={`${crop.name} — ${crop.issue}`}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        </div>
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-2 py-1.5 text-left">
+                          <span className="text-[11px] font-bold text-white block leading-tight">
+                            {crop.name}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Selected Crop Live Detail */}
+                <div className="rounded-2xl bg-agri-50/80 border border-agri-100 p-3.5 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="text-xs text-gray-400">Diagnosis</div>
-                      <div className="text-base font-bold text-agri-dark">Alternaria solani (Early Blight)</div>
+                      <div className="text-[10px] font-semibold text-agri-700 uppercase tracking-wider">
+                        {activeCrop.datasetId} • Dataset Match
+                      </div>
+                      <div className="text-sm font-extrabold text-agri-dark">
+                        {activeCrop.name} — {activeCrop.issue}
+                      </div>
                     </div>
-                    <span className="px-2.5 py-1 bg-amber-100 text-amber-800 text-xs font-bold rounded-lg">
-                      Moderate
+                    <span className="px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-900 border border-cyan-200 text-[10px] font-bold whitespace-nowrap flex-shrink-0">
+                      Water: {activeCrop.water}
                     </span>
                   </div>
+                  <p className="text-xs text-agri-900 leading-relaxed">
+                    {activeCrop.tip}
+                  </p>
+                </div>
 
-                  <div className="p-3 bg-agri-50 rounded-xl text-xs text-agri-900 leading-relaxed border border-agri-100">
-                    <span className="font-bold">Agronomic Advisory:</span> Prune lower 30 cm canopy leaves to improve air flow. Avoid overhead irrigation.
-                  </div>
-
-                  <div className="flex items-center justify-between text-[11px] text-gray-500 pt-2 border-t border-gray-100">
-                    <span>Environmental: 26°C • 82% Humidity</span>
-                    <span className="text-agri-600 font-semibold">Available in Telugu & Hindi</span>
-                  </div>
+                <div className="flex items-center justify-between text-[11px] text-gray-500 pt-1 border-t border-gray-100">
+                  <span className="font-semibold text-agri-700">English • తెలుగు • हिन्दी</span>
+                  <button
+                    type="button"
+                    onClick={handleScanClick}
+                    className="inline-flex items-center gap-1 font-bold text-agri-700 hover:text-agri-900"
+                  >
+                    <span>Try Live Scan</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
             </div>
